@@ -1,0 +1,93 @@
+# XiaoNexus Rust Runtime Migration Audit
+
+## Scope and invariants
+
+This branch migrates the on-device Go runtime to Rust. The official Frida 16.6.6 ARM injector and `runtime/frida/lx04_nexus_gate.js` are immutable inputs for this effort. Preserve the existing loopback HTTP contract, Frida stdin/stdout command protocol, logcat event interpretation, routing/fail-open behavior, update-slot safety, admin behavior, and Xiaomi device behavior. Keep the Go implementation on `main` as the A/B baseline.
+
+Target device: Xiaomi LX04, Android 8.1, ARMv7 (armeabi-v7a).
+
+## Verified repository/build facts
+
+- The repository uses git submodule `legacy/XiaoSeek`, pinned by `scripts/prepare-legacy-variants.py` to commit `5c05b9ad090f21265a440160345ed54d95e24783`.
+- The submodule URL is `https://github.com/jarod360/xiaoai-deepseek-lx04.git`.
+- `prepare-legacy-variants.py` copies the pinned submodule into disposable `.build/legacy-agent-src`, then overlays the maintained XiaoNexus sources.
+- The script copies `runtime/device-agent/*` into `client/cmd/xiaonexus-agent`, and `runtime/device-supervisor/*` into `client/cmd/xiaonexus-supervisor`.
+- It injects `runtime/auth/cached_sid.go` and `runtime/auth/xiaomi_cached_auth.go` into the legacy `miservice` and `xiaobot` packages, and applies a guarded cached-SID-only login patch to `miservice/account.go`.
+- `scripts/build-variants.sh` currently tests Go agent, supervisor and miservice packages, then cross-compiles both executables with `GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0`.
+- The release workflow currently runs only on `jarod360/XiaoNexus` main. This experimental branch must not publish or overwrite production releases.
+
+## Runtime executables and boundaries
+
+### Agent (current Go source: runtime/device-agent)
+
+Files copied into the agent command: `main.go`, `admin.go`, `admin.html`, `admin_rules.go`, `admin_xiaomi.go`, `update.go`, `update_verify.go`.
+
+Observed responsibilities:
+- Loopback HTTP receiver at `127.0.0.1:18765`: authenticated `POST /v1/query`, `GET /v1/health`, authenticated voice-update endpoint.
+- Random 32-byte bearer token persisted as 64 lowercase hex characters with owner-only permissions.
+- Strict JSON validation, dialog de-duplication, bounded answer execution, cancellation/generation tracking.
+- DeepSeek/OpenAI-compatible chat and bounded web search, answer policy and Chinese speech formatting.
+- Xiaomi account/device binding, cached SID refresh without password fallback, MIoT TTS.
+- Local admin HTTP/TLS management, rules, credentials, event log, update staging, signature verification, slot cleanup and reboot controls.
+- Doorbell priority checks and answer preemption.
+
+### Supervisor (current Go source: runtime/device-supervisor)
+
+Files copied into the supervisor command: `main.go`, `main_test.go`, `admin_rules_test.go`, `update_slot.go`, `update_slot_test.go`, `resident_recovery_test.go`.
+
+Observed responsibilities:
+- Singleton lock using nonblocking `flock`; validates the bearer token and script path.
+- Requires `frida-inject --version` to equal exactly `16.6.6`.
+- Finds exactly one zygote-owned `com.xiaomi.micolauncher` process from `/system/bin/ps -A`.
+- Launches `frida-inject -p PID -s SCRIPT -i`; consumes stdout as Frida events and writes commands to stdin.
+- Launches `logcat -v raw -T 1 MICO.cap:I *:S`; parses OEM ASR/knowledge events.
+- Maintains router/dialog association, readiness and fail-open states; controls BLOCK/UNBLOCK/WAITBEGIN/WAITEND/DIRECT/UPDATE_OFFER and ARM-family commands.
+- Calls Agent loopback endpoints, tracks answer receiver health, and validates update trial slots before committing.
+- On stop, PID change, stream failure or JS exception, it exits fail-open; caller owns process restart policy.
+
+## Legacy module dependency facts
+
+Pinned module is `xiaobot`, Go 1.24.0. Its go.mod declares broad dependencies including Goja/Goja NodeJS, req/v3, zap, websocket, MP4/audio codecs, QUIC, uTLS and crypto/network packages. This is the full legacy module dependency set, not proof that every dependency is required by the XiaoNexus agent. Port only the transitive behavior actually used by the overlaid agent/supervisor.
+
+The overlaid agent imports:
+- `xiaobot`
+- `xiaobot/deepseekweb`
+- `xiaobot/jarvis/openai`
+- `xiaobot/runtimeenv`
+- `xiaobot/voiceanswer`
+
+The Xiaomi setup overlay additionally imports `xiaobot/miservice`. Root `xiaobot` symbols used by the overlay include configuration loading, timezone setup, hardware command dictionary parsing, Xiaomi client creation, speaker binding and cached SID refresh. These must be mapped to actual source-level call graphs before deciding what to port; do not port unrelated legacy web UI, music, scheduler or JS-engine features merely because they live in the same Go module.
+
+## Frida-RS reuse assessment
+
+Frida-RS is a KernelSU module/supervisor for managing `frida-server`. XiaoNexus uses interactive `frida-inject` with stdin/stdout, plus concurrent logcat routing and a dialog state machine. Therefore Frida-RS is an architectural reference only; it is not a drop-in replacement and its server lifecycle loop cannot replace the XiaoNexus supervisor. Do not copy its source; its repository does not declare a standalone project license.
+
+## Migration design
+
+- Rust workspace will separate shared wire protocol, Agent, and Supervisor.
+- Keep Frida executable and JavaScript outside Rust crates as pinned runtime assets.
+- Preserve all externally observable paths, JSON fields, HTTP status codes, authentication, limits, and command strings.
+- Use small, explicit modules; avoid adding async runtimes or UI frameworks unless required by measured feature needs.
+- Keep legacy Go sources and their build path available for baseline comparison.
+- The new build must produce ARMv7 Android/Linux binaries and must never trigger device deployment automatically.
+
+## Validation gates
+
+1. Protocol parity: request validation, health JSON, auth, duplicate handling and HTTP status behavior.
+2. Agent parity: DeepSeek request/search limits, Xiaomi binding, TTS, admin authentication/rules, update signatures and rollback.
+3. Supervisor parity: process selection, exact Frida version, pipes, logcat parsing, routing state machine, fail-open and slot trial.
+4. Build parity: reproducible ARMv7 outputs; Frida and Hook SHA-256 unchanged.
+5. Device A/B: test both boxes, then swap Go/Rust builds between devices to separate device variance from implementation variance. Compare task success, end-to-end latency, CPU, RSS/PSS, uptime, restart recovery, and native Xiaomi functions.
+
+## Current status
+
+- [x] Confirmed branch and pinned legacy submodule commit.
+- [x] Confirmed Go build overlay and actual source copy paths.
+- [x] Confirmed current Agent HTTP request and health contract from source.
+- [x] Confirmed Frida injection and logcat process model.
+- [ ] Complete full Go call-graph/dependency map and license inventory.
+- [ ] Implement Rust protocol and contract tests.
+- [ ] Port Agent business and admin features.
+- [ ] Port Supervisor state machine.
+- [ ] Add isolated Rust ARMv7 build workflow.
+- [ ] Run all automated parity tests and two-device A/B.
