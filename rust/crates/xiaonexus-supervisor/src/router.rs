@@ -230,7 +230,7 @@ impl Router {
 mod tests {
     use super::*;
 
-    fn id(ch: char) -> String { std::iter::repeat_n(ch, 32).collect() }
+    fn id(ch: char) -> String { std::iter::repeat(ch).take(32).collect() }
 
     #[test]
     fn routes_refusal_only_for_matching_dialog_and_once() {
