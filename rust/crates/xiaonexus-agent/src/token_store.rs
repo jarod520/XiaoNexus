@@ -12,11 +12,15 @@ pub struct SidToken {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct XiaomiTokens {
+    #[serde(default)]
     pub user_name: String,
+    #[serde(default)]
     pub device_id: String,
+    #[serde(default)]
     pub user_id: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub c_user_id: String,
+    #[serde(default)]
     pub pass_token: String,
     #[serde(default)]
     pub sids: std::collections::BTreeMap<String, SidToken>,
@@ -52,7 +56,9 @@ impl FileTokenStore {
             };
         };
 
-        let parent = self.path.parent().unwrap_or_else(|| Path::new("."));
+        let parent = self.path.parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
         fs::create_dir_all(parent)?;
         let data = serde_json::to_vec_pretty(tokens)?;
         for attempt in 0..32u32 {
@@ -91,6 +97,29 @@ impl FileTokenStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loads_legacy_token_json_with_omitted_fields() {
+        let tokens: XiaomiTokens = serde_json::from_str(r#"{"sids":{}}"#).unwrap();
+        assert_eq!(tokens.user_name, "");
+        assert_eq!(tokens.device_id, "");
+        assert_eq!(tokens.user_id, "");
+        assert_eq!(tokens.pass_token, "");
+        assert!(tokens.sids.is_empty());
+    }
+
+    #[test]
+    fn saves_to_a_bare_relative_filename() {
+        let name = format!(".xiaonexus-token-relative-{}.json", std::process::id());
+        let path = PathBuf::from(&name);
+        let _ = fs::remove_file(&path);
+        let store = FileTokenStore::new(&path);
+        let tokens = XiaomiTokens { user_name: "relative".into(), ..Default::default() };
+        store.save(Some(&tokens)).unwrap();
+        assert_eq!(store.load().unwrap(), Some(tokens));
+        store.save(None).unwrap();
+        assert!(!path.exists());
+    }
 
     #[test]
     fn token_store_round_trip_and_remove() {
