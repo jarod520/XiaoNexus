@@ -122,3 +122,11 @@ The Rust workspace currently contains real, limited source ports for the shared 
 GitHub commit/check inspection currently returns zero check runs for the latest branch commits. The local execution environment also has no `rustc` or `cargo`, so no successful Rust compilation or test run is claimed. The workflow file exists, but its successful execution must be observed before treating these ports as validated.
 
 The latest source slice adds a Rust router port for the existing five-minute dialog retention, 12-second gate deadline, 60-second short-expansion context, five-minute explicit expansion context, 64-dialog cap, duplicate gating, and OEM knowledge-card correlation. This is still a source-level port only; the state machine has not yet been wired into the live process supervisor or run against the Go test corpus.
+
+
+## 2026-11-27 validation follow-up
+
+- A source-level review found a malformed literal `\n` sequence in the Rust update-slot unit test; this would have prevented Rust parsing. Fixed in commit `de6611c7acefa1535d93fe9b70809dd48c0fd19d`.
+- The fix triggered GitHub Actions run [#17](https://github.com/jarod520/XiaoNexus/actions/runs/46053318995). At the time of this update, checkout succeeded and the stable Rust toolchain setup was still in progress; workspace tests and Android ARMv7 build had not yet started. No passing result is claimed.
+- The current Rust binaries remain deliberate exit-78 placeholders. The next migration work must port the actual Agent service, Xiaomi account/session + MIoT speaker binding/TTS, DeepSeek/OpenAI-compatible request path, admin/config/update verification, and then connect the Supervisor's Frida injector and logcat event loop. The Frida 16.6.6 runtime and Hook JS remain excluded from migration.
+- The legacy XiaoSeek submodule is pinned to `5c05b9ad090f21265a440160345ed54d95e24783`; the XiaoNexus Go runtime imports its `client/miservice`, `client/voiceanswer`, `client/deepseekweb`, `client/jarvis/openai`, and `client/runtimeenv` packages. These package call paths—not the whole unrelated upstream client—define the migration surface.
