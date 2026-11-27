@@ -48,7 +48,7 @@ This section is separate from the historical Go/V51.x device evidence above. It 
 
 ### Additional source-level verification (2026-11-28)
 
-- Go/Rust update-slot comparison found an empty-root safety mismatch: Go rejects an empty slot root before writing; Rust currently does not. A relative `active` file in the process working directory could be replaced before the later directory-sync error. This is a high-priority unpatched issue. Add an empty-root guard and regression tests before accepting the Rust update-slot port.
+- Go/Rust update-slot comparison found an empty-root safety mismatch: Go rejects an empty slot root before writing; Rust currently does not. This was a high-priority source defect. The cloud patch now rejects an empty root before any filesystem operation and adds a regression test; local test execution is still required before acceptance.
 - Audio dump parsing, OEM PID ancestry, Frida argument construction and machine diagnostic parsing were compared against Go source. The inspected helper logic is structurally aligned, but the actual process/event-loop runtime is still absent in Rust.
 - No additional Rust tests or builds were executed in this environment. The only executable test evidence remains the historical Actions #17 result described above; no new CI run was triggered.
 
@@ -57,12 +57,12 @@ This section is separate from the historical Go/V51.x device evidence above. It 
 
 本轮仍为源码静态对照，未运行编译或测试。
 
-- [ ] 修正 Rust stale brief-expand 测试：61 秒时应返回普通 `arm`，与 Go 一致；并断言不会返回 `arm_expand`。不要修改正确的 Router 运行逻辑。
-- [ ] 为 Token JSON 增加旧格式/稀疏字段 fixture。Go JSON 解码允许缺失字段并使用零值；Rust 当前 `XiaomiTokens` 的 `user_name`、`device_id`、`user_id`、`pass_token` 缺少 serde 默认值，可能拒绝 Go 可读取的旧文件。
-- [ ] 明确 TokenStore 缺失文件契约：Go 返回 not-exist error，Rust 返回 `Ok(None)`；确认调用方不会把两种语义混用。
-- [ ] 增加裸相对文件名（例如 `token.json`）的保存测试；确保空 parent path 被规范化为当前目录 `.`，并验证临时文件、rename 和目录 sync。
+- [x] 已修正 Rust stale brief-expand 测试：61 秒时预期普通 `arm`，与 Go 一致；仍需本地执行测试确认。
+- [x] 已为 Token JSON 顶层字段及 SID 子字段增加 serde 默认值，并加入稀疏旧格式 fixture；仍需本地执行测试确认。
+- [x] 已明确 Rust API 对缺失文件返回 `Ok(None)`，与 Go not-exist error 不同；后续调用方必须显式按 Rust 契约处理。
+- [x] 已将裸相对文件名的空 parent path 规范化为 `.`，并加入保存/读取/删除测试；仍需本地执行测试确认。
 - [ ] 主机测试使用 Linux/WSL，或实现最小平台隔离。当前 TokenStore 无条件引用 Unix 文件权限扩展，不能直接声称支持 Windows 原生编译。
-- [ ] 修复并验证前，不把 TokenStore 标记为 Go 兼容完成。
+- [ ] TokenStore 仍待本地测试；当前仅完成源码层兼容修正，不标记为验证完成。
 
 **本轮结论：** Rust token JSON 键名与 Go 对齐，但缺失字段反序列化行为、缺失文件 API 语义和裸相对路径处理仍有差异/风险。没有修改运行时代码，没有触发 Actions。
 
