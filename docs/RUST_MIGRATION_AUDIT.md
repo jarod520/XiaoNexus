@@ -130,3 +130,43 @@ The latest source slice adds a Rust router port for the existing five-minute dia
 - The fix triggered GitHub Actions run [#17](https://github.com/jarod520/XiaoNexus/actions/runs/46053318995). At the time of this update, checkout succeeded and the stable Rust toolchain setup was still in progress; workspace tests and Android ARMv7 build had not yet started. No passing result is claimed.
 - The current Rust binaries remain deliberate exit-78 placeholders. The next migration work must port the actual Agent service, Xiaomi account/session + MIoT speaker binding/TTS, DeepSeek/OpenAI-compatible request path, admin/config/update verification, and then connect the Supervisor's Frida injector and logcat event loop. The Frida 16.6.6 runtime and Hook JS remain excluded from migration.
 - The legacy XiaoSeek submodule is pinned to `5c05b9ad090f21265a440160345ed54d95e24783`; the XiaoNexus Go runtime imports its `client/miservice`, `client/voiceanswer`, `client/deepseekweb`, `client/jarvis/openai`, and `client/runtimeenv` packages. These package call paths—not the whole unrelated upstream client—define the migration surface.
+
+## 2026-11-28 verification and migration progress
+
+### Branch and CI evidence
+
+- Reviewed branch `rust-full-runtime`; source head before this documentation update: `426055b5002a57c51046fa0dd96de10deb9bcf59`.
+- Rechecked workflow run [#17](https://github.com/jarod520/XiaoNexus/actions/runs/46053318995), head `de6611c7acefa1535d93fe9b70809dd48c0fd19d`: **failed**. Rust stable setup and workspace compilation completed; 11/12 Supervisor tests passed, while `rejects_compound_native_commands_and_stale_context` failed. Protocol tests (4/4) and Agent tests (3/3) passed. The failure prevented the NDK setup and Android ARMv7 build steps from running. This is not a successful workspace test or Android build.
+- The failing Rust assertion expects `expand_unavailable` for a short expansion phrase after 61 seconds. The pinned Go source `runtime/device-supervisor/main.go` sets the short-expansion condition false after 60 seconds and then returns the ordinary `arm` action. The Go regression `TestBriefExpansionRequiresRecentKnowledge` only asserts that stale context does not produce `arm_expand`. **Required correction: align the Rust test expectation with Go (ordinary `arm`), not change the router behavior to satisfy the incorrect assertion.** This correction has not yet been applied or tested.
+- The current workflow still has a `push` trigger for `rust/**` and the workflow file. To honor the agreed single manual CI run after local validation, do not push Rust source or workflow changes during development. Documentation-only changes under `docs/` do not match that workflow's configured path filter.
+
+### Source-level findings
+
+- The existing Rust router source implements the same short-context cutoff (60 seconds), explicit-context retention (up to five minutes), 12-second gate deadline and 64-dialog cap as the inspected Go implementation. This is source comparison only; it is not a runtime parity result.
+- `xiaonexus-agent/src/token_store.rs` currently imports `std::os::unix::fs::{OpenOptionsExt, PermissionsExt}` unconditionally. This is valid for the intended Linux/Android runtime, but prevents compiling the crate natively on Windows. Decide and document the host test strategy before claiming Windows-native test support; a Linux/WSL host test or narrowly scoped platform abstraction is required. The Android ARMv7 target remains Linux-based.
+- The token store's atomic temp-file/rename and mode-0600 behavior is only asserted by source tests; those tests have not been run successfully on this branch.
+- The Agent and Supervisor binaries remain exit-78 placeholders. No deployable Rust runtime, complete Xiaomi cloud/MIoT/TTS port, AI request path, admin/update parity, or live Frida/logcat supervisor lifecycle has been completed.
+- The current build scripts still stage the pinned `legacy/XiaoSeek` Go module and invoke Go tests/builds. Removing that submodule before the Rust replacement build, packaging and device acceptance are complete would break the existing build path.
+
+### Progress ledger
+
+| Area | Status | Evidence / next gate |
+| --- | --- | --- |
+| Shared protocol, rule validation, OEM/Frida parsers, router helpers, update-slot/audio helpers | Source port present; CI partially exercised | Fix the stale short-expand test; rerun all workspace tests locally |
+| Xiaomi token persistence | Initial source only | Platform strategy, Go-format compatibility fixtures, permissions and atomic-write tests |
+| Xiaomi account / OTP / cached SID / cloud MIoT / MiGPT codec | Not ported | Port behavior from pinned Go source and verify with captured fixtures |
+| LX04 device initialization / speaker binding / TTS / playback | Not ported | Port actual `xiaobot` call graph used by `admin_xiaomi.go` |
+| DeepSeek/OpenAI-compatible API and SSE | Not ported | Port request/stream/error/timeout behavior and tests |
+| Agent HTTP/admin/update/doorbell integration | Not ported | Replace exit-78 stub and achieve protocol/admin/update parity |
+| Supervisor process lifecycle and fail-open state machine | Partial helpers only | Wire injector stdin/stdout, logcat, health, signals, locking and slot rollback |
+| ARMv7 build/package/install/update/rollback | Not implemented in Rust | Replace Go staging/build pipeline only after runtime parity |
+| Two-device A/B and device acceptance | Not started for Rust | Same scenario matrix on both LX04 devices, then swap builds |
+
+### Immediate next steps
+
+1. Correct the stale short-expand Rust test to expect `arm`, preserving the Go implementation's 60-second behavior.
+2. Resolve the host-platform decision for token-store tests; keep Android/Linux file-permission semantics explicit.
+3. Continue the Xiaomi port in dependency order: token model/serialization fixtures → account login/OTP/cached SID → cloud MIoT and MiGPT codec → XiaoMi speaker binding/TTS.
+4. Port the small AI HTTP/SSE path, then integrate Agent HTTP/admin/update behavior.
+5. Wire the Supervisor runtime and only then replace the Go packaging path.
+6. Run local format, workspace tests and Android ARMv7 build from the configured development machine. After every local gate passes, manually dispatch one CI run. Do not deploy until two-device A/B acceptance passes.
