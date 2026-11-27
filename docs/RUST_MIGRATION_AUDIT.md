@@ -176,3 +176,21 @@ The latest source slice adds a Rust router port for the existing five-minute dia
 - Compared the Rust `XiaomiTokens` / `SidToken` serde field names with the pinned Go `miservice/token_store.go` JSON tags. The persisted keys match: `user_name`, `device_id`, `user_id`, optional `c_user_id`, `pass_token`, `sids`, and per-SID `ssecurity` / `service_token`. This is a source-level schema match; round-trip tests have not yet run.
 - The Go Agent query handler explicitly wraps the request body with `http.MaxBytesReader(..., 8192)` and rejects unknown JSON fields. Rust currently declares `MAX_REQUEST_BYTES = 8192`, but no Rust HTTP request handler exists and the constant is not yet enforced. The eventual Rust endpoint must enforce the byte cap before/while deserializing and reject unknown fields to preserve the Go contract.
 - The pinned Go token store creates a same-directory temporary file, chmods it to 0600, syncs it and renames it. Rust's current implementation follows the same core persistence shape and additionally syncs the parent directory; this remains unverified by executed tests.
+
+### Update-slot and Go parity review (2026-11-28)
+
+- Compared Rust `update_slot.rs` with the pinned Go `runtime/device-supervisor/update_slot.go`. Version syntax, 15-second uninterrupted readiness window, 45-second deadline behavior, same-directory temp write, file sync, rename and directory sync are structurally aligned.
+- **New high-priority defect:** Go `commitSlot` rejects an empty root before touching disk (`root == ""`). Rust `commit_slot` validates only the version. With an empty root, `root.join(".active-...")` and `root.join("active")` resolve relative to the process working directory; the rename can replace a working-directory `active` file before `File::open(root)` fails. Fix must reject an empty root before creating any file and add a regression test proving no cwd file is created or changed.
+- The Rust slot temp-file allocation retries on an `AlreadyExists` error kind, which is preferable to Go's random temp-name allocation for deterministic tests; however, it must preserve the empty-root guard and verify failure cleanup.
+- The audio dump parser mirrors the inspected Go state logic and the existing fixture cases, including ignoring historical player entries and detecting current recording sessions. This is static comparison only; no Rust tests have run.
+- Rust `parse_oem_process_list`, `parse_arm_result`, `parse_arm_reason` and `parse_gate` match the inspected Go contracts on PID ancestry, 31/32-character dialog IDs, strict ACK values, uppercase diagnostic grammar and gate message type. The process scanner, Frida process lifecycle, logcat stream, BLOCK/UNBLOCK control and event loop are not yet ported; helper parity does not mean Supervisor runtime parity.
+- The router's stale short-expand implementation matches Go: after the 60-second short-context window it falls back to ordinary `arm`. The current Rust test expecting `expand_unavailable` is the mismatch and remains uncorrected.
+- Request DTO validation matches the Go rune-count limits and native-answer requirements at source level. The Rust endpoint still needs the Go decoder contract: 8192-byte body cap, unknown-field rejection and rejection of trailing JSON values.
+
+### New immediate regression gates
+
+1. `commit_slot("", "V51.8.0")` must fail before touching the current directory.
+2. A pre-existing current-directory `active` file must remain byte-for-byte unchanged after the empty-root failure.
+3. A valid non-empty slot root must still commit atomically after the 15-second healthy window.
+4. A stale brief expansion at 61 seconds must return ordinary `arm`, and must not produce `arm_expand`.
+5. A 31-character dialog ID must continue to pass OEM parsing, ARM ACK, gate correlation and routing without padding or aliasing.
