@@ -6,7 +6,9 @@ use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SidToken {
+    #[serde(default)]
     pub ssecurity: String,
+    #[serde(default)]
     pub service_token: String,
 }
 
@@ -100,7 +102,7 @@ mod tests {
 
     #[test]
     fn loads_legacy_token_json_with_omitted_fields() {
-        let tokens: XiaomiTokens = serde_json::from_str(r#"{"sids":{}}"#).unwrap();
+        let tokens: XiaomiTokens = serde_json::from_str(r#"{"sids":{"micoapi":{}}}"#).unwrap();
         assert_eq!(tokens.user_name, "");
         assert_eq!(tokens.device_id, "");
         assert_eq!(tokens.user_id, "");
