@@ -86,9 +86,9 @@ Frida-RS is a KernelSU module/supervisor for managing `frida-server`. XiaoNexus 
 - [x] Confirmed current Agent HTTP request and health contract from source.
 - [x] Confirmed Frida injection and logcat process model.
 - [ ] Complete full Go call-graph/dependency map and license inventory.
-- [x] Implement shared query protocol validation and initial Supervisor parsers (source port with unit tests; CI execution pending).
+- [x] Implement shared query protocol validation, Agent rule validation, and initial Supervisor protocol/update-slot parsers (source ports with unit tests; CI execution pending).
 - [ ] Port Agent business and admin features.
-- [ ] Port Supervisor state machine.
+- [ ] Port Supervisor state machine, including router/dialog state, concurrent Frida/logcat lifecycle and fail-open controls.
 - [ ] Add isolated Rust ARMv7 build workflow.
 - [ ] Run all automated parity tests and two-device A/B.
 
@@ -107,3 +107,16 @@ Added initial `rust/crates/xiaonexus-supervisor` parser module:
 - Unit tests cover these protocol boundaries.
 
 The Agent and Supervisor executable entrypoints intentionally exit with code 78 and print that they are not deployable. This prevents an incomplete Rust scaffold from being mistaken for a working replacement. The new workflow is isolated from the existing Go release workflow and is intended to run workspace tests plus Android API 27 ARMv7 smoke builds. No workflow result has yet been verified; source additions are not treated as passing tests.
+
+## Open-source reuse check (GitHub)
+
+- `johnlepikhin/miio-proto` is a Rust MIIO **LAN UDP device protocol** crate (MIT/Apache-2.0). Its README and source show UDP handshake plus AES-CBC packet transport; it does not implement Xiaomi cloud account login, cached SID/passToken renewal, MiCloud device discovery, MIoT cloud commands or the LX04 native TTS path. It is therefore not a substitute for XiaoNexus's `miservice` / Xiaomi cloud behavior. Its implementation also depends on Tokio full, so importing it would add an unnecessary runtime for the current cloud API scope.
+- No complete Rust implementation was found in the GitHub code search that covers the specific Xiaomi account + MiCloud + MIoT TTS features used by this LX04 Agent. These interfaces will need a behavior-preserving Rust port with captured fixtures; no new unsupported protocol assumptions should be introduced.
+- The DeepSeek/OpenAI-compatible portion is ordinary HTTPS JSON/SSE and can be implemented directly with a small Rust HTTP client and serde rather than importing a broad chatbot framework.
+- The Frida-RS project remains a reference only: its `frida-server` service model is incompatible with XiaoNexus's interactive `frida-inject` pipe protocol.
+
+## Current implementation boundary
+
+The Rust workspace currently contains real, limited source ports for the shared query contract, admin rule validation, OEM/Frida message parsing, OEM PID selection, Frida argument construction, audio-state inspection and update-slot trial commit. The two binary entrypoints remain deliberate non-deployable stubs (exit 78). The original Go programs are untouched and still define the production behavior.
+
+GitHub commit/check inspection currently returns zero check runs for the latest branch commits. The local execution environment also has no `rustc` or `cargo`, so no successful Rust compilation or test run is claimed. The workflow file exists, but its successful execution must be observed before treating these ports as validated.
