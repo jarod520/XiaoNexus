@@ -217,3 +217,9 @@ The following changes were made directly on `rust-full-runtime`; they are source
 
 Local validation required before accepting this batch:
 `cargo fmt --all -- --check`, `cargo test --workspace`, and the Android ARMv7 build. No Actions workflow was triggered and no device deployment was performed.
+
+
+### Follow-up correction: nested SID defaults (2026-11-28)
+
+- Extended the sparse legacy-token fixture to include a SID entry with omitted `ssecurity` and `service_token`, and added serde defaults to both `SidToken` fields. This matches Go's zero-value behavior for omitted nested struct fields.
+- This is part of the same cloud source batch and remains pending local Cargo execution.
