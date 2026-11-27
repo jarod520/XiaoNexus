@@ -65,3 +65,27 @@ This section is separate from the historical Go/V51.x device evidence above. It 
 - [ ] 修复并验证前，不把 TokenStore 标记为 Go 兼容完成。
 
 **本轮结论：** Rust token JSON 键名与 Go 对齐，但缺失字段反序列化行为、缺失文件 API 语义和裸相对路径处理仍有差异/风险。没有修改运行时代码，没有触发 Actions。
+
+
+### Cloud code batch awaiting local validation (2026-11-28)
+
+本批代码已直接提交到 `rust-full-runtime`，但没有在云端执行 Cargo，也没有触发 Actions。以下均为“已修改、待本地验证”，不是“测试通过”。
+
+| 文件 | 改动 | 本地验证重点 |
+| --- | --- | --- |
+| `xiaonexus-supervisor/src/update_slot.rs` | 空 slot root 在任何文件操作前返回 `InvalidRoot` | 空 root 拒绝；有效目录仍能原子提交 |
+| `xiaonexus-supervisor/src/router.rs` | 61 秒过期简短扩展预期改为 `arm` | stale brief expand 不产生 `arm_expand` |
+| `xiaonexus-agent/src/token_store.rs` | Go 旧 JSON 缺失字段默认值；裸相对文件名 parent 规范化为 `.` | 稀疏 JSON、相对路径保存/读取/删除、0600 权限、原有 round-trip |
+| `xiaonexus-protocol/src/lib.rs` | 新增 `decode_query_request`：8192 字节上限、拒绝未知字段和尾随 JSON | 正常请求、8193 字节、未知字段、两个连续 JSON 值 |
+
+注意：`decode_query_request` 已实现，但当前 Rust Agent 仍是 exit-78 stub；后续真实 HTTP Handler 必须实际调用它，不能把 decoder 的存在当成端点已完成。
+
+本地请在 Linux/WSL Rust 环境执行：
+
+```sh
+cd /mnt/d/Codex/XiaoNexus/rust
+cargo fmt --all -- --check
+cargo test --workspace
+```
+
+Android ARMv7 构建仍需按仓库现有 workflow 的 NDK/target 配置执行；先不要手动触发 Actions。将本地完整输出反馈后再处理失败项。
