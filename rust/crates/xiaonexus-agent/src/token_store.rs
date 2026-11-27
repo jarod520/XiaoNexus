@@ -113,7 +113,7 @@ mod tests {
         let name = format!(".xiaonexus-token-relative-{}.json", std::process::id());
         let path = PathBuf::from(&name);
         let _ = fs::remove_file(&path);
-        let store = FileTokenStore::new(&path);
+        let store = FileTokenStore::new(path.clone());
         let tokens = XiaomiTokens { user_name: "relative".into(), ..Default::default() };
         store.save(Some(&tokens)).unwrap();
         assert_eq!(store.load().unwrap(), Some(tokens));
