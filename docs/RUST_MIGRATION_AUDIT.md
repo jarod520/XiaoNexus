@@ -194,3 +194,13 @@ The latest source slice adds a Rust router port for the existing five-minute dia
 3. A valid non-empty slot root must still commit atomically after the 15-second healthy window.
 4. A stale brief expansion at 61 seconds must return ordinary `arm`, and must not produce `arm_expand`.
 5. A 31-character dialog ID must continue to pass OEM parsing, ARM ACK, gate correlation and routing without padding or aliasing.
+
+
+### Additional router and token-store contract review (2026-11-28)
+
+- Re-read the pinned Go supervisor router and current Rust `router.rs`. For a brief expansion utterance after 60 seconds, both implementations clear the `expand` flag and return ordinary `arm`. The Rust regression test still expects `expand_unavailable`; this is a test expectation defect, not a router implementation defect. Correct the assertion to `arm` and retain a separate assertion that the stale utterance never emits `arm_expand`.
+- Compared the pinned Go `client/miservice/token_store.go` with Rust `xiaonexus-agent/src/token_store.rs`. JSON field names and SID field names match. However, Go's `encoding/json` leaves omitted struct fields at their zero values, while Rust currently requires `user_name`, `device_id`, `user_id` and `pass_token` to be present because they lack `#[serde(default)]`. Older or partial token files accepted by Go can therefore fail Rust deserialization. Add a sparse/legacy JSON fixture and default the corresponding fields if compatibility is required.
+- The Go token store returns a not-exist error from `LoadToken()`; Rust returns `Ok(None)`. This is a legitimate API redesign only if every caller explicitly handles the semantic difference. Preserve it in the Rust API contract and test missing-file behavior.
+- Rust `FileTokenStore::save(Some(...))` calls `create_dir_all(self.path.parent())`. For a bare relative filename, `Path::parent()` can be an empty path rather than `None`; this path needs a regression test and normalization to `.` before directory creation/open/sync. Current production default token paths are absolute, but relative CLI configuration paths must not be assumed impossible.
+- Rust's Unix-only `OpenOptionsExt` / `PermissionsExt` imports are consistent with Android/Linux deployment, but native Windows compilation is not supported by this module as written. Select Linux/WSL for host tests or add a narrow platform abstraction; do not claim native Windows workspace tests.
+- No runtime source was modified in this review. Findings are static; no Rust formatting, compilation, unit tests or Android build were run.
