@@ -86,7 +86,7 @@ Frida-RS is a KernelSU module/supervisor for managing `frida-server`. XiaoNexus 
 - [x] Confirmed current Agent HTTP request and health contract from source.
 - [x] Confirmed Frida injection and logcat process model.
 - [ ] Complete full Go call-graph/dependency map and license inventory.
-- [x] Implement shared query protocol validation, Agent rule validation, and initial Supervisor protocol/update-slot parsers (source ports with unit tests; CI execution pending).
+- [x] Implement shared query protocol validation, Agent rule validation, Supervisor OEM/Frida parsing, dialog router/expansion logic, and update-slot/audio-state helpers (source ports with unit tests; CI execution pending).
 - [ ] Port Agent business and admin features.
 - [ ] Port Supervisor state machine, including router/dialog state, concurrent Frida/logcat lifecycle and fail-open controls.
 - [ ] Add isolated Rust ARMv7 build workflow.
@@ -117,6 +117,8 @@ The Agent and Supervisor executable entrypoints intentionally exit with code 78 
 
 ## Current implementation boundary
 
-The Rust workspace currently contains real, limited source ports for the shared query contract, admin rule validation, OEM/Frida message parsing, OEM PID selection, Frida argument construction, audio-state inspection and update-slot trial commit. The two binary entrypoints remain deliberate non-deployable stubs (exit 78). The original Go programs are untouched and still define the production behavior.
+The Rust workspace currently contains real, limited source ports for the shared query contract, admin rule validation, OEM/Frida message parsing, OEM PID selection, Frida argument construction, audio-state inspection, dialog correlation/expansion state machine, and update-slot trial commit. The two binary entrypoints remain deliberate non-deployable stubs (exit 78). The original Go programs are untouched and still define the production behavior.
 
 GitHub commit/check inspection currently returns zero check runs for the latest branch commits. The local execution environment also has no `rustc` or `cargo`, so no successful Rust compilation or test run is claimed. The workflow file exists, but its successful execution must be observed before treating these ports as validated.
+
+The latest source slice adds a Rust router port for the existing five-minute dialog retention, 12-second gate deadline, 60-second short-expansion context, five-minute explicit expansion context, 64-dialog cap, duplicate gating, and OEM knowledge-card correlation. This is still a source-level port only; the state machine has not yet been wired into the live process supervisor or run against the Go test corpus.
