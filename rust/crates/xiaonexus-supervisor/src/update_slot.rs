@@ -178,7 +178,8 @@ mod tests {
     #[test]
     fn commits_only_after_continuous_healthy_window() {
         let root = std::env::temp_dir().join(format!("xiaonexus-slot-test-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);\n        fs::create_dir_all(&root).unwrap();
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
         fs::write(root.join("active"), "V51.7.0\n").unwrap();
         let start = Instant::now();
         let mut slot = SlotControl {
