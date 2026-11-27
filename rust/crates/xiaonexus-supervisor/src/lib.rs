@@ -228,3 +228,5 @@ mod tests {
 }
 
 pub mod update_slot;
+
+pub mod router;
