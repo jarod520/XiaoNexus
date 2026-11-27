@@ -2,6 +2,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+use std::os::unix::fs::OpenOptionsExt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReceiverHealth {
@@ -107,7 +108,7 @@ pub fn commit_slot(root: &Path, version: &str) -> Result<(), TrialError> {
                 .create_new(true)
                 .mode(0o600)
                 .open(&temp_path)?;
-            file.write_all(format!("{version}\\n").as_bytes())?;
+            file.write_all(format!("{version}\n").as_bytes())?;
             file.sync_all()?;
             drop(file);
             fs::rename(&temp_path, root.join("active"))?;
