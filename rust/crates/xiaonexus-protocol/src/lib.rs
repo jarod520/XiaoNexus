@@ -6,12 +6,26 @@ pub const MAX_NATIVE_ANSWER_CHARS: usize = 1_600;
 pub const MAX_REQUEST_BYTES: usize = 8_192;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct QueryRequest {
     pub kind: QueryKind,
     pub dialog_id: String,
     pub query: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub native_answer: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RequestDecodeError {
+    TooLarge,
+    InvalidJson,
+}
+
+pub fn decode_query_request(bytes: &[u8]) -> Result<QueryRequest, RequestDecodeError> {
+    if bytes.len() > MAX_REQUEST_BYTES {
+        return Err(RequestDecodeError::TooLarge);
+    }
+    serde_json::from_slice(bytes).map_err(|_| RequestDecodeError::InvalidJson)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,6 +134,20 @@ mod tests {
             request(QueryKind::Direct, "0123456789abcdef0123456789abcde", &"问".repeat(601), None).validate(),
             Err(ValidationError::QueryTooLong)
         );
+    }
+
+    #[test]
+    fn decoder_enforces_body_size_and_strict_json_contract() {
+        let valid = br#"{"kind":"direct","dialog_id":"0123456789abcdef0123456789abcde","query":"问题"}"#;
+        assert!(decode_query_request(valid).is_ok());
+        assert_eq!(
+            decode_query_request(&vec![b' '; MAX_REQUEST_BYTES + 1]),
+            Err(RequestDecodeError::TooLarge)
+        );
+        let unknown = br#"{"kind":"direct","dialog_id":"0123456789abcdef0123456789abcde","query":"问题","extra":true}"#;
+        assert_eq!(decode_query_request(unknown), Err(RequestDecodeError::InvalidJson));
+        let trailing = br#"{"kind":"direct","dialog_id":"0123456789abcdef0123456789abcde","query":"问题"} {}"#;
+        assert_eq!(decode_query_request(trailing), Err(RequestDecodeError::InvalidJson));
     }
 
     #[test]
