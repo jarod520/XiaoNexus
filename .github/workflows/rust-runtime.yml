@@ -29,7 +29,7 @@ jobs:
 
       - name: Run protocol and workspace tests
         working-directory: rust
-        run: cargo test --workspace --locked=false
+        run: cargo test --workspace
 
       - uses: nttld/setup-ndk@v1
         id: ndk
