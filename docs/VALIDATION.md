@@ -45,3 +45,9 @@ This section is separate from the historical Go/V51.x device evidence above. It 
 - Automatic push CI is still enabled for `rust/**` and the Rust workflow file. Development source pushes are therefore paused; the workflow should be switched to manual-only at the final controlled validation point, followed by one explicit manual run.
 
 **Current gate:** static source comparison and documentation audit only. Local Rust format/test/build has not been run in this execution environment. Do not interpret this section as a passing test report.
+
+### Additional source-level verification (2026-11-28)
+
+- Go/Rust update-slot comparison found an empty-root safety mismatch: Go rejects an empty slot root before writing; Rust currently does not. A relative `active` file in the process working directory could be replaced before the later directory-sync error. This is a high-priority unpatched issue. Add an empty-root guard and regression tests before accepting the Rust update-slot port.
+- Audio dump parsing, OEM PID ancestry, Frida argument construction and machine diagnostic parsing were compared against Go source. The inspected helper logic is structurally aligned, but the actual process/event-loop runtime is still absent in Rust.
+- No additional Rust tests or builds were executed in this environment. The only executable test evidence remains the historical Actions #17 result described above; no new CI run was triggered.
