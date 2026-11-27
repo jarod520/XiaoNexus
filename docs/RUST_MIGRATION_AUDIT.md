@@ -170,3 +170,9 @@ The latest source slice adds a Rust router port for the existing five-minute dia
 4. Port the small AI HTTP/SSE path, then integrate Agent HTTP/admin/update behavior.
 5. Wire the Supervisor runtime and only then replace the Go packaging path.
 6. Run local format, workspace tests and Android ARMv7 build from the configured development machine. After every local gate passes, manually dispatch one CI run. Do not deploy until two-device A/B acceptance passes.
+
+### Additional contract checks (2026-11-28)
+
+- Compared the Rust `XiaomiTokens` / `SidToken` serde field names with the pinned Go `miservice/token_store.go` JSON tags. The persisted keys match: `user_name`, `device_id`, `user_id`, optional `c_user_id`, `pass_token`, `sids`, and per-SID `ssecurity` / `service_token`. This is a source-level schema match; round-trip tests have not yet run.
+- The Go Agent query handler explicitly wraps the request body with `http.MaxBytesReader(..., 8192)` and rejects unknown JSON fields. Rust currently declares `MAX_REQUEST_BYTES = 8192`, but no Rust HTTP request handler exists and the constant is not yet enforced. The eventual Rust endpoint must enforce the byte cap before/while deserializing and reject unknown fields to preserve the Go contract.
+- The pinned Go token store creates a same-directory temporary file, chmods it to 0600, syncs it and renames it. Rust's current implementation follows the same core persistence shape and additionally syncs the parent directory; this remains unverified by executed tests.
