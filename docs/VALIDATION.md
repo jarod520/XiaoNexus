@@ -75,7 +75,7 @@ This section is separate from the historical Go/V51.x device evidence above. It 
 | --- | --- | --- |
 | `xiaonexus-supervisor/src/update_slot.rs` | 空 slot root 在任何文件操作前返回 `InvalidRoot` | 空 root 拒绝；有效目录仍能原子提交 |
 | `xiaonexus-supervisor/src/router.rs` | 61 秒过期简短扩展预期改为 `arm` | stale brief expand 不产生 `arm_expand` |
-| `xiaonexus-agent/src/token_store.rs` | Go 旧 JSON 缺失字段默认值；裸相对文件名 parent 规范化为 `.` | 稀疏 JSON、相对路径保存/读取/删除、0600 权限、原有 round-trip |
+| `xiaonexus-agent/src/token_store.rs` | Go 旧 JSON 顶层及 SID 子字段缺失时默认零值；裸相对文件名 parent 规范化为 `.` | 稀疏嵌套 JSON、相对路径保存/读取/删除、0600 权限、原有 round-trip |
 | `xiaonexus-protocol/src/lib.rs` | 新增 `decode_query_request`：8192 字节上限、拒绝未知字段和尾随 JSON | 正常请求、8193 字节、未知字段、两个连续 JSON 值 |
 
 注意：`decode_query_request` 已实现，但当前 Rust Agent 仍是 exit-78 stub；后续真实 HTTP Handler 必须实际调用它，不能把 decoder 的存在当成端点已完成。
