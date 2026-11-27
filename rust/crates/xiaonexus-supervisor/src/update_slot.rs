@@ -20,6 +20,7 @@ impl ReceiverHealth {
 pub enum TrialError {
     HealthTimeout,
     InvalidVersion,
+    InvalidRoot,
     Io(String),
 }
 
@@ -97,6 +98,11 @@ pub fn valid_slot_version(value: &str) -> bool {
 }
 
 pub fn commit_slot(root: &Path, version: &str) -> Result<(), TrialError> {
+    // An empty path resolves relative to the process working directory. Reject it
+    // before joining or creating any temporary file, matching the Go guard.
+    if root.as_os_str().is_empty() {
+        return Err(TrialError::InvalidRoot);
+    }
     if !valid_slot_version(version) {
         return Err(TrialError::InvalidVersion);
     }
@@ -173,6 +179,14 @@ mod tests {
         for value in ["51.7.7", "V01.2.3", "V1.2", "V1.2.3.4", "V1.x.3"] {
             assert!(!valid_slot_version(value), "{value}");
         }
+    }
+
+    #[test]
+    fn rejects_empty_root_before_touching_filesystem() {
+        assert_eq!(
+            commit_slot(Path::new(""), "V51.8.0"),
+            Err(TrialError::InvalidRoot)
+        );
     }
 
     #[test]
