@@ -99,36 +99,31 @@ pub fn commit_slot(root: &Path, version: &str) -> Result<(), TrialError> {
     if !valid_slot_version(version) {
         return Err(TrialError::InvalidVersion);
     }
-    let mut temp = tempfile_path(root)?;
-    temp.write_all(format!("{version}\n").as_bytes())?;
-    temp.sync_all()?;
-    let temp_path = temp_path(&temp)?;
-    drop(temp);
-    fs::rename(&temp_path, root.join("active"))?;
-    File::open(root)?.sync_all()?;
-    Ok(())
-}
-
-fn tempfile_path(root: &Path) -> Result<File, TrialError> {
     for attempt in 0..32u32 {
-        let path = root.join(format!(".active-{}-{attempt}", std::process::id()));
-        match OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path) {
-            Ok(file) => return Ok(file),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(error) => return Err(error.into()),
+        let temp_path = root.join(format!(".active-{}-{attempt}", std::process::id()));
+        let result = (|| -> Result<(), TrialError> {
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(&temp_path)?;
+            file.write_all(format!("{version}\\n").as_bytes())?;
+            file.sync_all()?;
+            drop(file);
+            fs::rename(&temp_path, root.join("active"))?;
+            File::open(root)?.sync_all()?;
+            Ok(())
+        })();
+        if result.is_ok() {
+            return result;
         }
+        let _ = fs::remove_file(&temp_path);
+        if matches!(&result, Err(TrialError::Io(message)) if message.contains("File exists")) {
+            continue;
+        }
+        return result;
     }
     Err(TrialError::Io("unable to allocate active-slot temporary file".into()))
-}
-
-#[cfg(unix)]
-use std::os::unix::fs::OpenOptionsExt;
-
-fn temp_path(file: &File) -> Result<PathBuf, TrialError> {
-    use std::os::fd::AsRawFd;
-    let link = PathBuf::from(format!("/proc/self/fd/{}", file.as_raw_fd()));
-    let path = fs::read_link(link)?;
-    Ok(path)
 }
 
 pub fn audio_dump_state(dump: &str) -> &'static str {
@@ -182,7 +177,7 @@ mod tests {
     #[test]
     fn commits_only_after_continuous_healthy_window() {
         let root = std::env::temp_dir().join(format!("xiaonexus-slot-test-{}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
+        let _ = fs::remove_dir_all(&root);\n        fs::create_dir_all(&root).unwrap();
         fs::write(root.join("active"), "V51.7.0\n").unwrap();
         let start = Instant::now();
         let mut slot = SlotControl {
