@@ -1,0 +1,56 @@
+name: Rust runtime (experimental)
+
+on:
+  push:
+    branches: [rust-full-runtime]
+    paths:
+      - "rust/**"
+      - ".github/workflows/rust-runtime.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-linux-androideabi
+
+      - name: Run protocol and workspace tests
+        working-directory: rust
+        run: cargo test --workspace --locked=false
+
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: 27.2.12479018
+
+      - name: Build Android 8.1 ARMv7 smoke binaries
+        working-directory: rust
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          set -eux
+          export PATH="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
+          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER=armv7a-linux-androideabi27-clang
+          cargo build --workspace --release --target armv7-linux-androideabi
+
+      - name: Upload non-deployable smoke binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-runtime-armv7-smoke-only
+          if-no-files-found: error
+          path: |
+            rust/target/armv7-linux-androideabi/release/xiaonexus-agent
+            rust/target/armv7-linux-androideabi/release/xiaonexus-supervisor
