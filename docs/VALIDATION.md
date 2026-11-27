@@ -30,3 +30,18 @@
 ## 从历史失败保留的一条设计约束
 
 历史 v50.1 仅识别部分拒答全文，导致一条真实拒答未被接管；之后从原厂日志识别并固定八条全文。必须坚持 **来源为 Recognize + 同 dialogId + 完整拒答文本 + PCM Owner 条件**；不使用“我还不会”等模糊前缀。八条原文与具体 Hook 详见 [ARCHITECTURE.md](ARCHITECTURE.md)。更早 v48/v49 的逐条实验流水保留在 Git 历史和 `experiments/v50.2/`，不再作为当前主文档重复维护。
+
+---
+
+## Rust full-runtime migration validation status (2026-11-28)
+
+This section is separate from the historical Go/V51.x device evidence above. It does not imply that a Rust build has been installed on an LX04.
+
+- Branch: `rust-full-runtime`; reviewed source head before this doc update: `426055b5002a57c51046fa0dd96de10deb9bcf59`.
+- Last observed Rust workflow: [run #17](https://github.com/jarod520/XiaoNexus/actions/runs/46053318995), **failure**. Workspace compilation succeeded, but 1 of 12 Supervisor tests failed. Protocol tests passed 4/4 and Agent tests passed 3/3. Android NDK setup/build was skipped because the workspace test step failed.
+- Confirmed mismatch: Rust stale-short-expand test expects `expand_unavailable`; the Go implementation returns `arm` after the 60-second short-context window. Fix the test expectation to preserve Go behavior; do not weaken or change the runtime logic merely to make the test green.
+- Host portability issue: the Rust token store unconditionally imports Unix-only filesystem extension traits. Native Windows tests will not compile until the implementation is cfg-gated or tests are run on Linux/WSL. Android ARMv7 itself is a Linux target.
+- Rust Agent and Supervisor entrypoints are still deliberate exit-78 stubs. No Rust device install, two-device A/B, or full runtime parity has passed.
+- Automatic push CI is still enabled for `rust/**` and the Rust workflow file. Development source pushes are therefore paused; the workflow should be switched to manual-only at the final controlled validation point, followed by one explicit manual run.
+
+**Current gate:** static source comparison and documentation audit only. Local Rust format/test/build has not been run in this execution environment. Do not interpret this section as a passing test report.
