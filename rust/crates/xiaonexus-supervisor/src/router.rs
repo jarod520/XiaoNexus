@@ -271,7 +271,7 @@ mod tests {
         let mut router = Router::default();
         router.feed("asr", &a, "什么是地球", now);
         router.feed("knowledge", &a, "一颗行星", now);
-        assert_eq!(router.feed("asr", &b, "补充下", now + Duration::from_secs(61)).kind, "expand_unavailable");
+        assert_eq!(router.feed("asr", &b, "补充下", now + Duration::from_secs(61)).kind, "arm");
     }
 
     #[test]
