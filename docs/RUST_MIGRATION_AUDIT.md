@@ -204,3 +204,16 @@ The latest source slice adds a Rust router port for the existing five-minute dia
 - Rust `FileTokenStore::save(Some(...))` calls `create_dir_all(self.path.parent())`. For a bare relative filename, `Path::parent()` can be an empty path rather than `None`; this path needs a regression test and normalization to `.` before directory creation/open/sync. Current production default token paths are absolute, but relative CLI configuration paths must not be assumed impossible.
 - Rust's Unix-only `OpenOptionsExt` / `PermissionsExt` imports are consistent with Android/Linux deployment, but native Windows compilation is not supported by this module as written. Select Linux/WSL for host tests or add a narrow platform abstraction; do not claim native Windows workspace tests.
 - No runtime source was modified in this review. Findings are static; no Rust formatting, compilation, unit tests or Android build were run.
+
+
+## Cloud source changes awaiting local validation (2026-11-28)
+
+The following changes were made directly on `rust-full-runtime`; they are source edits plus regression tests, **not verified test results**:
+
+- `xiaonexus-supervisor/src/update_slot.rs`: added an early empty-root rejection (`TrialError::InvalidRoot`) before any path join or filesystem operation, plus a regression test for the rejection.
+- `xiaonexus-supervisor/src/router.rs`: corrected the stale brief-expansion test at 61 seconds to expect ordinary `arm`, matching the pinned Go behavior.
+- `xiaonexus-agent/src/token_store.rs`: added serde defaults for Go-compatible omitted token fields; normalized an empty relative parent path to `.`; added sparse legacy JSON and bare-relative-filename tests. The Rust API intentionally continues to return `Ok(None)` for a missing token file, unlike Go's not-exist error; callers must handle this explicit API difference.
+- `xiaonexus-protocol/src/lib.rs`: added strict query decoding with the 8192-byte cap, unknown-field rejection and trailing-JSON rejection tests. The future HTTP handler must call `decode_query_request`; merely defining the decoder does not wire it into a live server.
+
+Local validation required before accepting this batch:
+`cargo fmt --all -- --check`, `cargo test --workspace`, and the Android ARMv7 build. No Actions workflow was triggered and no device deployment was performed.
