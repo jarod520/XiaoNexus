@@ -86,8 +86,24 @@ Frida-RS is a KernelSU module/supervisor for managing `frida-server`. XiaoNexus 
 - [x] Confirmed current Agent HTTP request and health contract from source.
 - [x] Confirmed Frida injection and logcat process model.
 - [ ] Complete full Go call-graph/dependency map and license inventory.
-- [ ] Implement Rust protocol and contract tests.
+- [x] Implement shared query protocol validation and initial Supervisor parsers (source port with unit tests; CI execution pending).
 - [ ] Port Agent business and admin features.
 - [ ] Port Supervisor state machine.
 - [ ] Add isolated Rust ARMv7 build workflow.
 - [ ] Run all automated parity tests and two-device A/B.
+
+## First Rust implementation slice
+
+Added `rust/crates/xiaonexus-protocol`:
+- Rust request types match the Go `/v1/query` JSON fields and lowercase kinds.
+- Validation mirrors the Go dialog ID (31–32 hex chars), query (1–600 Unicode scalar values), and previous-answer (maximum 1,600) constraints.
+- Expansion prompt retains the original query and previous OEM answer.
+- Unit tests cover refusal/direct acceptance, missing expansion context, invalid IDs, length limits and prompt construction.
+
+Added initial `rust/crates/xiaonexus-supervisor` parser module:
+- Parses final `SpeechRecognizer.RecognizeResult` and only the OEM `Template.General` card whose skill icon is `智能问答`.
+- Parses Frida `gate_accepted`, ARM acknowledgements and ARM reason messages.
+- Reproduces zygote-owned OEM PID selection and the exact `frida-inject -p PID -s SCRIPT -i` argument vector.
+- Unit tests cover these protocol boundaries.
+
+The Agent and Supervisor executable entrypoints intentionally exit with code 78 and print that they are not deployable. This prevents an incomplete Rust scaffold from being mistaken for a working replacement. The new workflow is isolated from the existing Go release workflow and is intended to run workspace tests plus Android API 27 ARMv7 smoke builds. No workflow result has yet been verified; source additions are not treated as passing tests.
