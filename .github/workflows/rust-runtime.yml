@@ -55,20 +55,23 @@ jobs:
           cargo test --manifest-path rust/Cargo.toml --locked --workspace
           node tests/test_gate.js
           node tests/test_native_wait.js
-      - uses: nttld/setup-ndk@v1
-        id: ndk
-        with:
-          ndk-version: 27.2.12479018
       - uses: actions/download-artifact@v4
         with:
           name: windows-installer
           path: .build
       - name: Package Android 8.1 ARMv7 candidates
         env:
-          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          NDK_VERSION: '27.2.12479018'
         shell: bash
         run: |
           set -euo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          export ANDROID_NDK_HOME="$sdk_root/ndk/$NDK_VERSION"
+          clang="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi27-clang"
+          if [[ ! -x "$clang" ]]; then
+            sdkmanager --sdk_root="$sdk_root" --install "ndk;$NDK_VERSION"
+          fi
+          test -x "$clang"
           curl --fail --silent --show-error --location --retry 3 \
             https://github.com/frida/frida/releases/download/16.6.6/frida-inject-16.6.6-android-arm.xz |
             xz -dc > .build/frida-inject

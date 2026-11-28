@@ -37,3 +37,5 @@ node tests/test_native_wait.js
 4. 补齐新手部署教程中的 Rust 安装和回退步骤。低层 Root/ADB 准备步骤继续维护在现有教程中。
 
 [迁移核对历史](RUST_MIGRATION_AUDIT.md)
+
+[Go 和 Rust 实机资源及静音视频对比](RUST_LX04_BENCHMARK.md) · [Frida Rust 绑定可行性与验收目标](RUST_FRIDA_FEASIBILITY.md)
