@@ -1,8 +1,8 @@
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+#[cfg(test)]
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use std::os::unix::fs::OpenOptionsExt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReceiverHealth {
@@ -81,11 +81,19 @@ impl SlotControl {
 }
 
 pub fn valid_slot_version(value: &str) -> bool {
-    let Some(rest) = value.strip_prefix('V') else { return false };
+    let Some(rest) = value.strip_prefix('V') else {
+        return false;
+    };
     let mut parts = rest.split('.');
-    let Some(major) = parts.next() else { return false };
-    let Some(minor) = parts.next() else { return false };
-    let Some(patch) = parts.next() else { return false };
+    let Some(major) = parts.next() else {
+        return false;
+    };
+    let Some(minor) = parts.next() else {
+        return false;
+    };
+    let Some(patch) = parts.next() else {
+        return false;
+    };
     if parts.next().is_some() {
         return false;
     }
@@ -106,35 +114,17 @@ pub fn commit_slot(root: &Path, version: &str) -> Result<(), TrialError> {
     if !valid_slot_version(version) {
         return Err(TrialError::InvalidVersion);
     }
-    for attempt in 0..32u32 {
-        let temp_path = root.join(format!(".active-{}-{attempt}", std::process::id()));
-        let result = (|| -> Result<(), TrialError> {
-            let mut file = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(0o600)
-                .open(&temp_path)?;
-            file.write_all(format!("{version}\n").as_bytes())?;
-            file.sync_all()?;
-            drop(file);
-            fs::rename(&temp_path, root.join("active"))?;
-            File::open(root)?.sync_all()?;
-            Ok(())
-        })();
-        if result.is_ok() {
-            return result;
-        }
-        let _ = fs::remove_file(&temp_path);
-        if matches!(&result, Err(TrialError::Io(message)) if message.contains("File exists")) {
-            continue;
-        }
-        return result;
-    }
-    Err(TrialError::Io("unable to allocate active-slot temporary file".into()))
+    xiaonexus_platform::atomic_write(
+        &root.join("active"),
+        format!("{version}\n").as_bytes(),
+        0o600,
+    )?;
+    Ok(())
 }
 
 pub fn audio_dump_state(dump: &str) -> &'static str {
-    let (mut players, mut players_done, mut records, mut records_done) = (false, false, false, false);
+    let (mut players, mut players_done, mut records, mut records_done) =
+        (false, false, false, false);
     for raw in dump.lines() {
         let line = raw.trim();
         if line == "players:" && !players_done {
@@ -143,9 +133,15 @@ pub fn audio_dump_state(dump: &str) -> &'static str {
             players = false;
             players_done = true;
         } else if players && !line.is_empty() {
-            let Some(rest) = line.strip_prefix("ID:") else { return "audio-format-unknown" };
-            let Some((_, state)) = rest.split_once(" -- state:") else { return "audio-format-unknown" };
-            let Some((state, _)) = state.split_once(" -- attr:") else { return "audio-format-unknown" };
+            let Some(rest) = line.strip_prefix("ID:") else {
+                return "audio-format-unknown";
+            };
+            let Some((_, state)) = rest.split_once(" -- state:") else {
+                return "audio-format-unknown";
+            };
+            let Some((state, _)) = state.split_once(" -- attr:") else {
+                return "audio-format-unknown";
+            };
             match state {
                 "idle" | "paused" | "stopped" | "released" => {}
                 "started" => return "audio-playing",
@@ -164,7 +160,11 @@ pub fn audio_dump_state(dump: &str) -> &'static str {
             records_done = true;
         }
     }
-    if players_done && records_done { "idle" } else { "audio-format-unknown" }
+    if players_done && records_done {
+        "idle"
+    } else {
+        "audio-format-unknown"
+    }
 }
 
 #[cfg(test)]
@@ -202,12 +202,24 @@ mod tests {
             deadline: start + Duration::from_secs(45),
             ready_since: None,
         };
-        let healthy = ReceiverHealth { healthy: true, no_global_mute: true };
+        let healthy = ReceiverHealth {
+            healthy: true,
+            no_global_mute: true,
+        };
         assert!(!slot.verify(true, healthy, start).unwrap());
-        assert!(!slot.verify(false, healthy, start + Duration::from_secs(12)).unwrap());
-        assert!(!slot.verify(true, healthy, start + Duration::from_secs(13)).unwrap());
-        assert!(slot.verify(true, healthy, start + Duration::from_secs(28)).unwrap());
-        assert_eq!(fs::read_to_string(root.join("active")).unwrap(), "V51.8.0\n");
+        assert!(!slot
+            .verify(false, healthy, start + Duration::from_secs(12))
+            .unwrap());
+        assert!(!slot
+            .verify(true, healthy, start + Duration::from_secs(13))
+            .unwrap());
+        assert!(slot
+            .verify(true, healthy, start + Duration::from_secs(28))
+            .unwrap());
+        assert_eq!(
+            fs::read_to_string(root.join("active")).unwrap(),
+            "V51.8.0\n"
+        );
         let _ = fs::remove_dir_all(root);
     }
 
@@ -215,7 +227,13 @@ mod tests {
     fn audio_state_does_not_treat_history_as_active_playback() {
         let fixture = "players:\nID:3 -- type:AudioTrack -- state:stopped -- attr:x\n\nducked players piids:\nRecordActivityMonitor dump time: 12:00\n\nplayer piid:3 state:started\n";
         assert_eq!(audio_dump_state(fixture), "idle");
-        assert_eq!(audio_dump_state(&fixture.replace("state:stopped", "state:started")), "audio-playing");
-        assert_eq!(audio_dump_state(&fixture.replace("12:00\n\n", "12:00\nactive recording\n\n")), "audio-format-unknown");
+        assert_eq!(
+            audio_dump_state(&fixture.replace("state:stopped", "state:started")),
+            "audio-playing"
+        );
+        assert_eq!(
+            audio_dump_state(&fixture.replace("12:00\n\n", "12:00\nactive recording\n\n")),
+            "audio-format-unknown"
+        );
     }
 }

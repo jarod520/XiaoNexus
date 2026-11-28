@@ -1,4 +1,9 @@
 fn main() {
-    eprintln!("XiaoNexus Rust Supervisor is not deployable yet: implementation is in progress.");
-    std::process::exit(78);
+    match xiaonexus_supervisor::runtime::entry() {
+        Ok(code) => std::process::exit(code),
+        Err(error) => {
+            eprintln!("XiaoNexus stopped (fail-open): {error}");
+            std::process::exit(1);
+        }
+    }
 }

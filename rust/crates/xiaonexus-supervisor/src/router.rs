@@ -3,35 +3,102 @@ use std::time::{Duration, Instant};
 use unicode_categories::UnicodeCategories;
 
 const EXPAND_ACTIONS: &[&str] = &[
-    "补充", "完善", "补全", "展开", "详细", "细讲", "细说", "讲清楚", "说清楚",
-    "讲透", "重讲", "重新回答", "重新解释", "再回答", "多讲", "接着讲", "接着说",
-    "扩展", "拓展", "纠正", "更正",
+    "补充",
+    "完善",
+    "补全",
+    "展开",
+    "详细",
+    "细讲",
+    "细说",
+    "讲清楚",
+    "说清楚",
+    "讲透",
+    "重讲",
+    "重新回答",
+    "重新解释",
+    "再回答",
+    "多讲",
+    "接着讲",
+    "接着说",
+    "扩展",
+    "拓展",
+    "纠正",
+    "更正",
 ];
 const PRIOR_REFERENCES: &[&str] = &[
-    "刚才", "刚刚", "上一轮", "上轮", "上一个问题", "上个问题",
-    "之前", "前面", "那个回答", "那个问题", "你刚才",
+    "刚才",
+    "刚刚",
+    "上一轮",
+    "上轮",
+    "上一个问题",
+    "上个问题",
+    "之前",
+    "前面",
+    "那个回答",
+    "那个问题",
+    "你刚才",
 ];
 const ANSWER_OBJECTS: &[&str] = &[
     "回答", "答案", "问题", "问答", "解释", "内容", "说的", "讲的", "那段", "知识",
 ];
 const NATIVE_ACTIONS: &[&str] = &[
-    "开灯", "关灯", "打开", "关闭", "播放", "暂停", "停止播放", "音量",
-    "下一首", "上一首", "退出", "闹钟", "定时", "设置", "门铃", "米家", "空调",
+    "开灯",
+    "关灯",
+    "打开",
+    "关闭",
+    "播放",
+    "暂停",
+    "停止播放",
+    "音量",
+    "下一首",
+    "上一首",
+    "退出",
+    "闹钟",
+    "定时",
+    "设置",
+    "门铃",
+    "米家",
+    "空调",
 ];
 const BRIEF_EXPANDS: &[&str] = &[
-    "补充", "完善", "补全", "展开讲讲", "展开", "详细", "细讲", "细说",
-    "讲详细", "说详细", "详细讲", "详细说", "讲清楚", "说清楚",
-    "重新回答", "重新解释", "多讲", "接着讲",
+    "补充",
+    "完善",
+    "补全",
+    "展开讲讲",
+    "展开",
+    "详细",
+    "细讲",
+    "细说",
+    "讲详细",
+    "说详细",
+    "详细讲",
+    "详细说",
+    "讲清楚",
+    "说清楚",
+    "重新回答",
+    "重新解释",
+    "多讲",
+    "接着讲",
 ];
 const BRIEF_SUFFIXES: &[&str] = &["一下", "下", "一点", "点", "一些", "些", "一遍", "吧"];
 const STRIP_PREFIXES: &[&str] = &[
-    "请你", "请", "帮我", "给我", "小爱同学", "小爱", "让deepseek", "deepseek", "你",
+    "请你",
+    "请",
+    "帮我",
+    "给我",
+    "小爱同学",
+    "小爱",
+    "让deepseek",
+    "deepseek",
+    "你",
 ];
 
 pub fn canon(value: &str) -> String {
-    value.chars().filter(|ch| {
-        !ch.is_whitespace() && !ch.is_punctuation() && !ch.is_symbol()
-    }).flat_map(char::to_lowercase).collect()
+    value
+        .chars()
+        .filter(|ch| !ch.is_whitespace() && !ch.is_punctuation() && !ch.is_symbol())
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 fn has_any(value: &str, options: &[&str]) -> bool {
@@ -106,7 +173,12 @@ pub struct RouteAction {
 
 impl RouteAction {
     fn new(kind: &'static str, id: &str) -> Self {
-        Self { kind, id: id.to_owned(), query: String::new(), answer: String::new() }
+        Self {
+            kind,
+            id: id.to_owned(),
+            query: String::new(),
+            answer: String::new(),
+        }
     }
 }
 
@@ -120,7 +192,9 @@ pub struct Router {
 
 impl Router {
     pub fn feed(&mut self, kind: &str, id: &str, text: &str, now: Instant) -> RouteAction {
-        self.dialogs.retain(|_, dialog| now.saturating_duration_since(dialog.at) <= Duration::from_secs(300));
+        self.dialogs.retain(|_, dialog| {
+            now.saturating_duration_since(dialog.at) <= Duration::from_secs(300)
+        });
 
         if kind == "asr" {
             if self.dialogs.contains_key(id) {
@@ -132,7 +206,10 @@ impl Router {
             let normalized = canon(text);
             let custom = !normalized.is_empty()
                 && !has_any(&normalized, NATIVE_ACTIONS)
-                && self.expansions.iter().any(|phrase| normalized == canon(phrase));
+                && self
+                    .expansions
+                    .iter()
+                    .any(|phrase| normalized == canon(phrase));
             expand |= custom;
 
             if custom || (expand && is_brief_expand(text)) {
@@ -188,7 +265,9 @@ impl Router {
     fn insert_dialog(&mut self, id: &str, dialog: Dialog) {
         self.dialogs.insert(id.to_owned(), dialog);
         if self.dialogs.len() > 64 {
-            if let Some(oldest) = self.dialogs.iter()
+            if let Some(oldest) = self
+                .dialogs
+                .iter()
                 .min_by_key(|(_, dialog)| dialog.at)
                 .map(|(id, _)| id.clone())
             {
@@ -230,7 +309,9 @@ impl Router {
 mod tests {
     use super::*;
 
-    fn id(ch: char) -> String { std::iter::repeat(ch).take(32).collect() }
+    fn id(ch: char) -> String {
+        std::iter::repeat(ch).take(32).collect()
+    }
 
     #[test]
     fn routes_refusal_only_for_matching_dialog_and_once() {
@@ -252,26 +333,55 @@ mod tests {
         let mut router = Router::default();
         router.feed("asr", &a, "黑洞是什么", now);
         router.feed("knowledge", &a, "一种时空区域", now);
-        assert_eq!(router.feed("asr", &b, "让DeepSeek完善下小爱同学上轮的回答", now + Duration::from_secs(1)).kind, "arm_expand");
+        assert_eq!(
+            router
+                .feed(
+                    "asr",
+                    &b,
+                    "让DeepSeek完善下小爱同学上轮的回答",
+                    now + Duration::from_secs(1)
+                )
+                .kind,
+            "arm_expand"
+        );
         let action = router.gate(&b, now + Duration::from_secs(1));
         assert_eq!(action.kind, "expand");
         assert_eq!(action.query, "黑洞是什么");
         assert_eq!(action.answer, "一种时空区域");
         assert_eq!(router.gate(&b, now + Duration::from_secs(1)).kind, "");
-        assert_eq!(router.feed("asr", &c, "让DeepSeek完善下小爱同学上轮的回答", now + Duration::from_secs(2)).kind, "expand_unavailable");
+        assert_eq!(
+            router
+                .feed(
+                    "asr",
+                    &c,
+                    "让DeepSeek完善下小爱同学上轮的回答",
+                    now + Duration::from_secs(2)
+                )
+                .kind,
+            "expand_unavailable"
+        );
     }
 
     #[test]
     fn rejects_compound_native_commands_and_stale_context() {
-        assert!(!is_expand("小爱请帮我关灯，再让DeepSeek完善下小爱同学上轮的回答"));
-        assert!(!is_expand("今天让DeepSeek完善一下小爱同学上一轮的回答怎么样"));
+        assert!(!is_expand(
+            "小爱请帮我关灯，再让DeepSeek完善下小爱同学上轮的回答"
+        ));
+        assert!(!is_expand(
+            "今天让DeepSeek完善一下小爱同学上一轮的回答怎么样"
+        ));
         let now = Instant::now();
         let a = id('a');
         let b = id('b');
         let mut router = Router::default();
         router.feed("asr", &a, "什么是地球", now);
         router.feed("knowledge", &a, "一颗行星", now);
-        assert_eq!(router.feed("asr", &b, "补充下", now + Duration::from_secs(61)).kind, "arm");
+        assert_eq!(
+            router
+                .feed("asr", &b, "补充下", now + Duration::from_secs(61))
+                .kind,
+            "arm"
+        );
     }
 
     #[test]

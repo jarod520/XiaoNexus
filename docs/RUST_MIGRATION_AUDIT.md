@@ -1,5 +1,7 @@
 # XiaoNexus Rust Runtime Migration Audit
 
+> 这是迁移前的核对记录。当前实现、验证进展和后续目标见 [Rust 迁移进度](RUST_MIGRATION_PROGRESS.md)。
+
 ## Scope and invariants
 
 This branch migrates the on-device Go runtime to Rust. The official Frida 16.6.6 ARM injector and `runtime/frida/lx04_nexus_gate.js` are immutable inputs for this effort. Preserve the existing loopback HTTP contract, Frida stdin/stdout command protocol, logcat event interpretation, routing/fail-open behavior, update-slot safety, admin behavior, and Xiaomi device behavior. Keep the Go implementation on `main` as the A/B baseline.
@@ -223,3 +225,4 @@ Local validation required before accepting this batch:
 
 - Extended the sparse legacy-token fixture to include a SID entry with omitted `ssecurity` and `service_token`, and added serde defaults to both `SidToken` fields. This matches Go's zero-value behavior for omitted nested struct fields.
 - This is part of the same cloud source batch and remains pending local Cargo execution.
+

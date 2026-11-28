@@ -3,7 +3,7 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 VERSION=$(tr -d '\r\n' < "$ROOT/VERSION")
-case "$VERSION" in V51.*|V52.0.0|V52.0.1|V52.0.2|V52.0.3|V52.0.4|V52.0.5|V52.0.6|V52.0.7|V52.0.8|V52.0.9|V52.0.10|V52.0.11|V52.0.12|V52.0.13|V52.0.14|V52.0.15|V52.0.16|V52.0.17|V52.0.18|V52.0.19) ;; *) echo 'Expected V51.x or the V52.0 RC build identifier' >&2; exit 1 ;; esac
+case "$VERSION" in V51.*|V52.0.0|V52.0.1|V52.0.2|V52.0.3|V52.0.4|V52.0.5|V52.0.6|V52.0.7|V52.0.8|V52.0.9|V52.0.10|V52.0.11|V52.0.12|V52.0.13|V52.0.14|V52.0.15|V52.0.16|V52.0.17|V52.0.18|V52.0.19|V52.0.20|V52.0.21|V52.0.22) ;; *) echo 'Expected V51.x or the V52.0 RC build identifier' >&2; exit 1 ;; esac
 python3 "$ROOT/scripts/prepare-legacy-variants.py"
 OUT="$ROOT/dist"
 mkdir -p "$OUT"
@@ -13,7 +13,7 @@ go test -tags doorbell ./cmd/xiaonexus-agent
 CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags='-s -w' -o "$OUT/xiaonexus-supervisor-armv7" ./cmd/xiaonexus-supervisor
 cp "$ROOT/runtime/frida/lx04_nexus_gate.js" "$OUT/lx04_nexus_gate.js"
 for flavor in standard doorbell; do
-  update_key=${XIAONEXUS_UPDATE_PUBLIC_KEY:-}
+  update_key=${XIAONEXUS_UPDATE_PUBLIC_KEY:-6cab32a653717b8888a7389e85e83a71c164a3e8fe4206ddc57467e1d904d08c}
   case "$update_key" in
     *[!0-9a-f]*) echo 'Invalid update public key' >&2; exit 1 ;;
   esac
@@ -42,7 +42,7 @@ for flavor in standard doorbell; do
   printf '%s\n' \
     "XiaoNexus $VERSION $flavor ARMv7 experimental build" \
     '1. Do not uninstall the working XiaoSeek agent.' \
-    '2. Windows PC: extract under D:\Codex and run the read-only Preflight_XiaoNexus.ps1 first.' \
+    '2. Windows PC: extract the package and run the read-only Preflight_XiaoNexus.ps1 first.' \
     '3. Native attach needs a separate OFFICIAL frida-inject 16.6.6 android-arm binary.' \
     '4. Resident service is OPT-IN; review Install_Resident_LX04.ps1 and use -Activate.' \
     '5. Preserve old install until reboot, failure recovery and rollback are independently verified.' \

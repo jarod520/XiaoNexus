@@ -1,11 +1,12 @@
-# Rust runtime (experimental)
+# XiaoNexus Rust LX04
 
-This workspace is an in-progress port of the Go Agent and Supervisor. It is not a device-installable build yet.
+`rust-full-runtime` 提供 Android 8.1 ARMv7 实验版。功能状态与实机验收见 [Rust 迁移进度](../docs/RUST_MIGRATION_PROGRESS.md)。
 
-- `xiaonexus-protocol`: shared, tested HTTP request contract.
-- `xiaonexus-agent`: placeholder until the complete Agent behavior is ported.
-- `xiaonexus-supervisor`: placeholder until the complete Supervisor state machine is ported.
+工作区包含 Agent、Supervisor、共享协议、平台工具以及负责安装、打包和签名的主机工具。Frida 注入器及 Hook 脚本沿用原实现。
 
-Do not deploy either placeholder. Exit code 78 is intentional. The official Frida 16.6.6 ARM injector and existing Hook JavaScript remain external, unchanged runtime assets.
+```text
+cargo fmt --all -- --check
+cargo test --locked --workspace
+```
 
-Run tests from this directory with `cargo test --workspace`.
+分支工作流编译 Windows 安装器、运行回归测试并产出 Standard 和 Doorbell 测试包。测试包的版本号在 `rust/VERSION`，正式升级仍使用主分支的发布流程。

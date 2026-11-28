@@ -1,4 +1,22 @@
+pub mod admin;
+pub mod auth;
+#[cfg(test)]
+mod compat_tests;
+pub mod device;
+pub mod doorbell;
+pub mod http;
+pub mod jobs;
+pub mod management;
+pub mod model;
+pub mod old_slots;
+pub mod resident;
+pub mod runtime;
 pub mod token_store;
+pub mod update;
+pub mod updater;
+pub mod xiaomi;
+pub mod xiaomi_login;
+pub mod xiaomi_setup;
 
 use serde::{Deserialize, Serialize};
 
@@ -41,9 +59,9 @@ impl AdminRules {
         for prefix in &self.direct {
             let chars: Vec<char> = prefix.chars().collect();
             if !(2..=24).contains(&chars.len())
-                || !chars.iter().all(|c| {
-                    c.is_ascii_alphanumeric() || ('\u{4e00}'..='\u{9fff}').contains(c)
-                })
+                || !chars
+                    .iter()
+                    .all(|c| c.is_ascii_alphanumeric() || ('\u{4e00}'..='\u{9fff}').contains(c))
             {
                 return Err(RulesError::InvalidDirectPrefix);
             }
@@ -83,18 +101,32 @@ mod tests {
             refusals: vec!["无法回答".into()],
             expansions: vec!["补充一下".into()],
             direct: vec!["小纽".into()],
-        }.validate().is_ok());
+        }
+        .validate()
+        .is_ok());
 
         assert_eq!(
-            AdminRules { refusals: vec!["重复".into(), "重复".into()], ..Default::default() }.validate(),
+            AdminRules {
+                refusals: vec!["重复".into(), "重复".into()],
+                ..Default::default()
+            }
+            .validate(),
             Err(RulesError::InvalidRule)
         );
         assert_eq!(
-            AdminRules { refusals: vec![" 空格".into()], ..Default::default() }.validate(),
+            AdminRules {
+                refusals: vec![" 空格".into()],
+                ..Default::default()
+            }
+            .validate(),
             Err(RulesError::InvalidRule)
         );
         assert_eq!(
-            AdminRules { refusals: vec!["规则".repeat(41)], ..Default::default() }.validate(),
+            AdminRules {
+                refusals: vec!["规则".repeat(41)],
+                ..Default::default()
+            }
+            .validate(),
             Err(RulesError::InvalidRule)
         );
     }
@@ -102,22 +134,37 @@ mod tests {
     #[test]
     fn validates_direct_prefix_character_set_and_overlap() {
         assert_eq!(
-            AdminRules { direct: vec!["A".into()], ..Default::default() }.validate(),
+            AdminRules {
+                direct: vec!["A".into()],
+                ..Default::default()
+            }
+            .validate(),
             Err(RulesError::InvalidDirectPrefix)
         );
         assert_eq!(
-            AdminRules { direct: vec!["小纽".into(), "小纽助手".into()], ..Default::default() }.validate(),
+            AdminRules {
+                direct: vec!["小纽".into(), "小纽助手".into()],
+                ..Default::default()
+            }
+            .validate(),
             Err(RulesError::OverlappingDirectPrefixes)
         );
         assert_eq!(
-            AdminRules { direct: vec!["小纽".into(), "DeepSeek".into()], ..Default::default() }.validate(),
+            AdminRules {
+                direct: vec!["小纽".into(), "DeepSeek".into()],
+                ..Default::default()
+            }
+            .validate(),
             Ok(())
         );
     }
 
     #[test]
     fn normalizes_only_the_oem_hook_equivalent_characters() {
-        assert_eq!(normalize_admin_reply(" 你好,世界!\u{FEFF} "), "你好，世界！");
+        assert_eq!(
+            normalize_admin_reply(" 你好,世界!\u{FEFF} "),
+            "你好，世界！"
+        );
         assert_eq!(normalize_admin_reply("A\u{0085}B"), "A\u{0085}B");
     }
 }

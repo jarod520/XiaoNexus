@@ -91,15 +91,19 @@ impl QueryRequest {
 }
 
 pub fn valid_dialog_id(value: &str) -> bool {
-    (31..=32).contains(&value.len())
-        && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+    (31..=32).contains(&value.len()) && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn request(kind: QueryKind, dialog_id: &str, query: &str, native: Option<&str>) -> QueryRequest {
+    fn request(
+        kind: QueryKind,
+        dialog_id: &str,
+        query: &str,
+        native: Option<&str>,
+    ) -> QueryRequest {
         QueryRequest {
             kind,
             dialog_id: dialog_id.to_owned(),
@@ -111,15 +115,24 @@ mod tests {
     #[test]
     fn accepts_existing_refusal_and_direct_contract() {
         for kind in [QueryKind::Refusal, QueryKind::Direct] {
-            assert!(request(kind, "0123456789abcdef0123456789abcde", "问题", None)
-                .validate().is_ok());
+            assert!(
+                request(kind, "0123456789abcdef0123456789abcde", "问题", None)
+                    .validate()
+                    .is_ok()
+            );
         }
     }
 
     #[test]
     fn expand_requires_previous_answer() {
         assert_eq!(
-            request(QueryKind::Expand, "0123456789abcdef0123456789abcde", "问题", None).validate(),
+            request(
+                QueryKind::Expand,
+                "0123456789abcdef0123456789abcde",
+                "问题",
+                None
+            )
+            .validate(),
             Err(ValidationError::MissingPreviousAnswer)
         );
     }
@@ -131,23 +144,39 @@ mod tests {
             Err(ValidationError::InvalidDialogId)
         );
         assert_eq!(
-            request(QueryKind::Direct, "0123456789abcdef0123456789abcde", &"问".repeat(601), None).validate(),
+            request(
+                QueryKind::Direct,
+                "0123456789abcdef0123456789abcde",
+                &"问".repeat(601),
+                None
+            )
+            .validate(),
             Err(ValidationError::QueryTooLong)
         );
     }
 
     #[test]
     fn decoder_enforces_body_size_and_strict_json_contract() {
-        let valid = br#"{"kind":"direct","dialog_id":"0123456789abcdef0123456789abcde","query":"问题"}"#;
+        let valid =
+            r#"{"kind":"direct","dialog_id":"0123456789abcdef0123456789abcde","query":"问题"}"#
+                .as_bytes();
         assert!(decode_query_request(valid).is_ok());
         assert_eq!(
             decode_query_request(&vec![b' '; MAX_REQUEST_BYTES + 1]),
             Err(RequestDecodeError::TooLarge)
         );
-        let unknown = br#"{"kind":"direct","dialog_id":"0123456789abcdef0123456789abcde","query":"问题","extra":true}"#;
-        assert_eq!(decode_query_request(unknown), Err(RequestDecodeError::InvalidJson));
-        let trailing = br#"{"kind":"direct","dialog_id":"0123456789abcdef0123456789abcde","query":"问题"} {}"#;
-        assert_eq!(decode_query_request(trailing), Err(RequestDecodeError::InvalidJson));
+        let unknown = r#"{"kind":"direct","dialog_id":"0123456789abcdef0123456789abcde","query":"问题","extra":true}"#.as_bytes();
+        assert_eq!(
+            decode_query_request(unknown),
+            Err(RequestDecodeError::InvalidJson)
+        );
+        let trailing =
+            r#"{"kind":"direct","dialog_id":"0123456789abcdef0123456789abcde","query":"问题"} {}"#
+                .as_bytes();
+        assert_eq!(
+            decode_query_request(trailing),
+            Err(RequestDecodeError::InvalidJson)
+        );
     }
 
     #[test]

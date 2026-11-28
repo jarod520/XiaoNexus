@@ -1,5 +1,7 @@
 # 实机验证：只保留决定当前进度的证据
 
+> 2026-11-29 Rust 实机进度与后续验收见 [Rust 迁移进度](RUST_MIGRATION_PROGRESS.md)。下文早期记录保留当时的测试状态。
+
 **设备：小米 LX04，Android 8.1 / ARMv7。实机版本：V51.2 Doorbell；仓库 V51.3 的额外改动不等于设备已经更新。** 总体进度与后续入口见 [CURRENT_STATE.md](CURRENT_STATE.md)。
 
 ## 已通过
@@ -89,3 +91,4 @@ cargo test --workspace
 ```
 
 Android ARMv7 构建仍需按仓库现有 workflow 的 NDK/target 配置执行；先不要手动触发 Actions。将本地完整输出反馈后再处理失败项。
+

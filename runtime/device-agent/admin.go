@@ -102,6 +102,9 @@ func newAdmin(dir string, stop func()) (*admin, error) {
 	if err := a.loadRules(); err != nil {
 		log.Print("management rules invalid; using built-in rules")
 	}
+	if err := a.restorePushDND(); err != nil {
+		log.Print("push quiet hours could not be restored")
+	}
 	return a, nil
 }
 
@@ -375,6 +378,10 @@ func (a *admin) serveManagement(w http.ResponseWriter, r *http.Request) {
 		_ = os.Remove(filepath.Join(a.dir, "initial-password"))
 		a.event("password_changed")
 		w.WriteHeader(http.StatusNoContent)
+	case (r.Method == http.MethodGet || r.Method == http.MethodPost) && r.URL.Path == "/admin/device/push-dnd":
+		a.servePushDND(w, r)
+	case (r.Method == http.MethodGet || r.Method == http.MethodPost) && r.URL.Path == "/admin/device/system-update":
+		a.serveSystemUpdate(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/admin/device/reboot":
 		var confirmed bool
 		if !readAdminJSON(w, r, &confirmed) || !confirmed {

@@ -1,8 +1,9 @@
 use serde::{Deserialize, Serialize};
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-use std::path::{Path, PathBuf};
+use std::fs;
+use std::io;
+#[cfg(all(unix, test))]
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SidToken {
@@ -58,41 +59,8 @@ impl FileTokenStore {
             };
         };
 
-        let parent = self.path.parent()
-            .filter(|path| !path.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
-        fs::create_dir_all(parent)?;
         let data = serde_json::to_vec_pretty(tokens)?;
-        for attempt in 0..32u32 {
-            let temp = parent.join(format!(
-                ".mi-token-{}-{attempt}",
-                std::process::id()
-            ));
-            let result = (|| -> io::Result<()> {
-                let mut file = OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .mode(0o600)
-                    .open(&temp)?;
-                file.write_all(&data)?;
-                file.sync_all()?;
-                drop(file);
-                fs::rename(&temp, &self.path)?;
-                File::open(parent)?.sync_all()?;
-                Ok(())
-            })();
-            if result.is_ok() {
-                return result;
-            }
-            let _ = fs::remove_file(&temp);
-            if !matches!(&result, Err(error) if error.kind() == io::ErrorKind::AlreadyExists) {
-                return result;
-            }
-        }
-        Err(io::Error::new(
-            io::ErrorKind::AlreadyExists,
-            "unable to allocate Xiaomi token temporary file",
-        ))
+        xiaonexus_platform::atomic_write(&self.path, &data, 0o600)
     }
 }
 
@@ -107,7 +75,8 @@ mod tests {
         assert_eq!(tokens.device_id, "");
         assert_eq!(tokens.user_id, "");
         assert_eq!(tokens.pass_token, "");
-        assert!(tokens.sids.is_empty());
+        assert_eq!(tokens.sids.len(), 1);
+        assert_eq!(tokens.sids["micoapi"], SidToken::default());
     }
 
     #[test]
@@ -116,7 +85,10 @@ mod tests {
         let path = PathBuf::from(&name);
         let _ = fs::remove_file(&path);
         let store = FileTokenStore::new(path.clone());
-        let tokens = XiaomiTokens { user_name: "relative".into(), ..Default::default() };
+        let tokens = XiaomiTokens {
+            user_name: "relative".into(),
+            ..Default::default()
+        };
         store.save(Some(&tokens)).unwrap();
         assert_eq!(store.load().unwrap(), Some(tokens));
         store.save(None).unwrap();
@@ -136,15 +108,21 @@ mod tests {
             user_id: "123".into(),
             c_user_id: "cuid".into(),
             pass_token: "secret".into(),
-            sids: [("micoapi".into(), SidToken {
-                ssecurity: "security".into(),
-                service_token: "service".into(),
-            })].into_iter().collect(),
+            sids: [(
+                "micoapi".into(),
+                SidToken {
+                    ssecurity: "security".into(),
+                    service_token: "service".into(),
+                },
+            )]
+            .into_iter()
+            .collect(),
         };
 
         assert_eq!(store.load().unwrap(), None);
         store.save(Some(&tokens)).unwrap();
         assert_eq!(store.load().unwrap(), Some(tokens));
+        #[cfg(unix)]
         assert_eq!(
             fs::metadata(&path).unwrap().permissions().mode() & 0o777,
             0o600

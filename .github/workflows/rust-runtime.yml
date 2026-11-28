@@ -1,10 +1,11 @@
-name: Rust runtime (experimental)
+name: Rust LX04 candidate
 
 on:
   push:
     branches: [rust-full-runtime]
     paths:
       - "rust/**"
+      - "runtime/**"
       - ".github/workflows/rust-runtime.yml"
   workflow_dispatch:
 
@@ -16,41 +17,67 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test-and-build:
+  windows-installer:
+    if: github.repository == 'jarod520/XiaoNexus' && github.ref == 'refs/heads/rust-full-runtime'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.100.1'
+      - name: Build Windows installer
+        working-directory: rust
+        run: cargo build --locked --release -p xiaonexus-xtask
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: rust/target/release/xiaonexus-xtask.exe
+          if-no-files-found: error
+
+  candidate:
+    if: github.repository == 'jarod520/XiaoNexus' && github.ref == 'refs/heads/rust-full-runtime'
+    needs: windows-installer
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-
       - uses: dtolnay/rust-toolchain@stable
         with:
+          toolchain: '1.100.1'
+          components: rustfmt
           targets: armv7-linux-androideabi
-
-      - name: Run protocol and workspace tests
-        working-directory: rust
-        run: cargo test --workspace
-
+      - name: Validate Rust workspace and Frida Hooks
+        run: |
+          cargo fmt --manifest-path rust/Cargo.toml --all -- --check
+          cargo test --manifest-path rust/Cargo.toml --locked --workspace
+          node tests/test_gate.js
+          node tests/test_native_wait.js
       - uses: nttld/setup-ndk@v1
         id: ndk
         with:
           ndk-version: 27.2.12479018
-
-      - name: Build Android 8.1 ARMv7 smoke binaries
-        working-directory: rust
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: .build
+      - name: Package Android 8.1 ARMv7 candidates
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        shell: bash
         run: |
-          set -eux
-          export PATH="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH"
-          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER=armv7a-linux-androideabi27-clang
-          cargo build --workspace --release --target armv7-linux-androideabi
-
-      - name: Upload non-deployable smoke binaries
-        uses: actions/upload-artifact@v4
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/frida/frida/releases/download/16.6.6/frida-inject-16.6.6-android-arm.xz |
+            xz -dc > .build/frida-inject
+          cargo run --manifest-path rust/Cargo.toml --locked --release -p xiaonexus-xtask -- \
+            build "$PWD" "$PWD/dist" "$PWD/.build/frida-inject" "$PWD/.build/xiaonexus-xtask.exe"
+      - uses: actions/upload-artifact@v4
         with:
-          name: rust-runtime-armv7-smoke-only
+          name: rust-lx04-armv7-candidates
           if-no-files-found: error
           path: |
-            rust/target/armv7-linux-androideabi/release/xiaonexus-agent
-            rust/target/armv7-linux-androideabi/release/xiaonexus-supervisor
+            dist/XiaoNexus-*-LX04-*-armv7.tar.gz
+            dist/SHA256SUMS

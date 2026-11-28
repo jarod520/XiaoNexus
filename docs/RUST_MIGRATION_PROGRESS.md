@@ -1,0 +1,39 @@
+# Rust 迁移进度与后续目标
+
+更新日期：2026-11-29  
+分支：`rust-full-runtime`  
+实验版本：`V52.0.23`，目标设备为 LX04 / Android 8.1 / ARMv7（API 27）。
+
+## 已迁移与本地验证
+
+| 子系统 | Rust 实现 | 已验证 |
+| --- | --- | --- |
+| Agent | 请求验证、会话与密码、配置兼容、DeepSeek、联网搜索、小米登录与二次验证、MIoT TTS | Rust 工作区 55 项测试通过。真实小米授权、播报和 DeepSeek 仍须业务验收。 |
+| Supervisor | 原厂进程识别、Frida 管道、语音路由、健康检查、升级试运行确认 | 路由测试及 103 项 Frida 回归通过。第二台设备冷启动后收到 Frida READY。 |
+| Resident | 开机启动、无线 ADB、EFS 单次修复、进程监控与试运行回退 | 第二台 LX04 重启后，已核对无线 ADB、EFS 修复、Agent 与 Supervisor 自动启动。 |
+| 管理 | Web HTTPS、原厂 OTA 设置、门铃总开关与北京时间勿扰 | 第二台验证首次改密、同源校验、门铃关闭时的端口 7979 规则、跨午夜勿扰重启恢复、原厂 OTA 状态读取。 |
+| 发布工具 | Windows ADB 安装器、Rust 打包和 Ed25519 签名工具 | 本地已生成 Standard、Doorbell 两种 ARMv7 包，Windows 安装器通过无线 ADB 装好 Doorbell 包。 |
+ 
+Frida 16.6.6、语音 Hook 和 EFS Hook 沿用已有实现。Magisk 开机入口只启动 Rust 常驻程序。Android 系统工具与外部 PiPup 接收器继续提供设备接口。历史 Go 实现留作行为基准和回退参考。
+
+第二台安装与重启后，EFS Hook 记录三次定点中断。随后 10 秒采样中，原厂进程 PID 未变，EFS 线程增加 2 个 CPU tick 和 2 次写入。勿扰验证后恢复为门铃开启、定时勿扰关闭，保留 22:00–08:00 默认时段。
+
+在第二台用本机测试接收器验证了门铃状态切换：空闲解除保护、弹窗阻塞、结束后继续保护 8 秒、接收器断开时保留原厂语音。测试接收器已移除。真实 PiPup 视频、语音及手机和电视推送仍需联调。
+
+本地验证命令：
+
+```text
+cargo fmt --manifest-path rust/Cargo.toml --all -- --check
+cargo test --manifest-path rust/Cargo.toml --locked --workspace
+node tests/test_gate.js
+node tests/test_native_wait.js
+```
+
+## 后续开发目标
+
+1. 在第二台 LX04 完成小米账号与本机绑定、DeepSeek 试答、真实语音接管和 PiPup 音视频验收。分别验证门铃关闭、勿扰时段内与时段外，以及手机和电视的接收。
+2. 用签名候选包验证在线检查、下载、试运行确认和异常回退。实机验证通过后再将 Rust 云构建接入正式发布渠道。
+3. 检查冷启动、长期运行、网络抖动和原厂进程重启后的恢复。确认原厂语音可用，EFS 日志没有重新泛滥，诊断日志不会无界增长。
+4. 补齐新手部署教程中的 Rust 安装和回退步骤。低层 Root/ADB 准备步骤继续维护在现有教程中。
+
+[迁移核对历史](RUST_MIGRATION_AUDIT.md)

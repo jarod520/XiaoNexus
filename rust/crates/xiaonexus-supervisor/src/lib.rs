@@ -1,4 +1,6 @@
 use serde::Deserialize;
+pub mod client;
+pub mod runtime;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OemInstruction {
@@ -14,8 +16,7 @@ pub struct ArmResult {
 }
 
 pub fn valid_dialog_id(value: &str) -> bool {
-    (31..=32).contains(&value.len())
-        && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+    (31..=32).contains(&value.len()) && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 pub fn parse_oem(line: &str) -> Option<OemInstruction> {
@@ -64,9 +65,7 @@ pub fn parse_oem(line: &str) -> Option<OemInstruction> {
         "SpeechRecognizer.RecognizeResult" if event.payload.is_final => {
             ("asr", event.payload.results.first()?.text.as_str())
         }
-        "Template.General"
-            if event.payload.skill_icon.as_ref()?.description == "智能问答" =>
-        {
+        "Template.General" if event.payload.skill_icon.as_ref()?.description == "智能问答" => {
             ("knowledge", event.payload.text.as_str())
         }
         _ => return None,
@@ -98,7 +97,9 @@ pub fn parse_arm_result(line: &str) -> Option<ArmResult> {
 pub fn parse_arm_reason(line: &str) -> Option<&str> {
     let reason = line.strip_prefix("XIAONEXUS_ARM_REASON:")?;
     if !(8..=80).contains(&reason.len())
-        || !reason.bytes().all(|b| b.is_ascii_uppercase() || b == b'_' || b == b':')
+        || !reason
+            .bytes()
+            .all(|b| b.is_ascii_uppercase() || b == b'_' || b == b':')
     {
         return None;
     }
@@ -118,7 +119,8 @@ pub fn parse_gate(line: &str) -> Option<String> {
         payload: Payload,
     }
     let message: Message = serde_json::from_str(line).ok()?;
-    if message.message_type != "send" || message.payload.kind != "gate_accepted"
+    if message.message_type != "send"
+        || message.payload.kind != "gate_accepted"
         || !valid_dialog_id(&message.payload.dialog_id)
     {
         return None;
@@ -140,9 +142,7 @@ pub fn parse_oem_process_list(ps: &str) -> Result<u32, String> {
     let mut zygotes = std::collections::HashSet::new();
     for line in ps.lines() {
         let fields: Vec<_> = line.split_whitespace().collect();
-        if fields.len() >= 3
-            && matches!(fields.last(), Some(&"zygote") | Some(&"zygote64"))
-        {
+        if fields.len() >= 3 && matches!(fields.last(), Some(&"zygote") | Some(&"zygote64")) {
             if let Ok(pid) = fields[1].parse::<u32>() {
                 if pid > 0 {
                     zygotes.insert(pid);
@@ -157,8 +157,12 @@ pub fn parse_oem_process_list(ps: &str) -> Result<u32, String> {
         if fields.len() < 3 || fields.last() != Some(&"com.xiaomi.micolauncher") {
             continue;
         }
-        let Ok(parent) = fields[2].parse::<u32>() else { continue };
-        let Ok(pid) = fields[1].parse::<u32>() else { continue };
+        let Ok(parent) = fields[2].parse::<u32>() else {
+            continue;
+        };
+        let Ok(pid) = fields[1].parse::<u32>() else {
+            continue;
+        };
         if pid > 0 && zygotes.contains(&parent) {
             found.push(pid);
         }
@@ -207,9 +211,15 @@ mod tests {
         assert_eq!(parse_gate(&gate).as_deref(), Some(ID));
         assert_eq!(
             parse_arm_result(&format!("XIAONEXUS_ARM:{ID}:1")),
-            Some(ArmResult { dialog_id: ID.to_owned(), accepted: true })
+            Some(ArmResult {
+                dialog_id: ID.to_owned(),
+                accepted: true
+            })
         );
-        assert_eq!(parse_arm_reason("XIAONEXUS_ARM_REASON:HOOK_READY"), Some("HOOK_READY"));
+        assert_eq!(
+            parse_arm_reason("XIAONEXUS_ARM_REASON:HOOK_READY"),
+            Some("HOOK_READY")
+        );
     }
 
     #[test]

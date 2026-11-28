@@ -1,4 +1,6 @@
 fn main() {
-    eprintln!("XiaoNexus Rust Agent is not deployable yet: implementation is in progress.");
-    std::process::exit(78);
+    if let Err(error) = xiaonexus_agent::runtime::entry() {
+        eprintln!("XiaoNexus Agent stopped: {error}");
+        std::process::exit(1);
+    }
 }
