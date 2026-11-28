@@ -82,6 +82,7 @@ func (d pushDND) script() ([]byte, error) {
 		}
 	}
 	script := "#!/system/bin/sh\n# XIAONEXUS_PUSH_DND " + string(metadata) + "\nset -eu\n" +
+		"i=0\nwhile [ \"$(/system/bin/getprop sys.boot_completed)\" != 1 ] && [ \"$i\" -lt 90 ]; do /system/bin/sleep 2; i=$((i+1)); done\n[ \"$(/system/bin/getprop sys.boot_completed)\" = 1 ] || exit 1\n/system/bin/sleep 2\n" +
 		"/system/bin/iptables-restore --noflush <<'XIAONEXUS_RULES'\n*filter\n:NEXUS_PUSH_DND - [0:0]\n-F NEXUS_PUSH_DND\n" + rules +
 		"COMMIT\nXIAONEXUS_RULES\n" +
 		"/system/bin/iptables -C INPUT -p tcp ! -s 127.0.0.1/32 --dport 7979 -j NEXUS_PUSH_DND 2>/dev/null || /system/bin/iptables -I INPUT 1 -p tcp ! -s 127.0.0.1/32 --dport 7979 -j NEXUS_PUSH_DND\n"
@@ -110,6 +111,21 @@ func (a *admin) readPushDND() (pushDND, error) {
 		return d, err
 	}
 	return d, d.validate()
+}
+
+func (a *admin) restorePushDND() error {
+	if _, err := os.Stat(a.pushDNDPath()); errors.Is(err, os.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	d, err := a.readPushDND()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	return a.savePushDND(ctx, d)
 }
 
 func (a *admin) savePushDND(ctx context.Context, d pushDND) error {

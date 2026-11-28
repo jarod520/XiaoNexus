@@ -298,6 +298,27 @@ Set-Location D:\LX04
 
 成功结果包括设备状态 `device`、开机状态 `1`、槽位 `_b`，以及 `uid=0(root)`。如果显示 `unauthorized`，检查当前电脑是否仍使用构建候选时的 ADB 密钥，并查看音箱是否弹出授权提示。
 
+
+### 补齐 Magisk 运行环境，确保开机脚本生效
+
+2026-11-28 的恢复验证发现，刷入带 Magisk 的启动镜像后，ADB 与 `su` 可以立即工作，但新 userdata 下的 `/data/adb/magisk` 可能为空。日志会出现 `Magisk environment incomplete, abort`。此时无线 ADB、XiaoNexus 和门铃接收器的 service.d 开机脚本无法执行。
+
+在第 11 节 root 验证成功后、配置开机常驻之前，运行工具包的运行环境补全脚本。示例以本文 D 盘目录为准，其他目录按实际路径替换。把设备序列号换成 `adb devices -l` 列出的 USB 序列号。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\LX04\XiaoNexus\tools\lx04-trial\Complete-MagiskRuntime.ps1 -AdbPath D:\LX04\platform-tools\adb.exe -Device '你的USB序列号' -MagiskApk D:\LX04\Magisk-v30.7.apk
+```
+
+脚本验证官方 APK 的 SHA256，提取对应 ARM 运行文件，保存现有运行目录备份，逐文件上传并校验，再原子替换文件。出现 `MAGISK_RUNTIME_READY` 后，完成需要的 service.d 脚本配置，再普通重启音箱。
+
+重启后核验。
+
+```powershell
+& D:\LX04\platform-tools\adb.exe -d shell su -c 'tail -n 30 /cache/magisk.log'
+```
+
+应看到 `Running service.d scripts` 及自己安装的脚本名称。本轮补齐运行文件后，已实测开机执行无线 ADB、门铃接收器、XiaoNexus 和勿扰脚本。此步骤使用官方 30.7 APK，保持与本教程构建的启动镜像版本相同。
+
 ## 12. 立即屏蔽小爱系统升级
 
 root 验证成功后先做本步，避免自动升级覆盖启动改造。执行。

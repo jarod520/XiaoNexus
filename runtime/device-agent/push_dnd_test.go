@@ -36,6 +36,9 @@ func TestPushDNDScript(t *testing.T) {
 		t.Fatal(err)
 	}
 	script := string(data)
+	if strings.Index(script, "sys.boot_completed") > strings.Index(script, "iptables-restore") {
+		t.Fatal("quiet hours were applied before Android network initialization")
+	}
 	for _, part := range []string{"--timestart 14:00:00 --timestop 23:59:59", "--dport 7979", "! -s 127.0.0.1/32"} {
 		if !strings.Contains(script, part) {
 			t.Fatalf("missing %q", part)

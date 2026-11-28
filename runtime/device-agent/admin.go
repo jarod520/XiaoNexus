@@ -102,6 +102,9 @@ func newAdmin(dir string, stop func()) (*admin, error) {
 	if err := a.loadRules(); err != nil {
 		log.Print("management rules invalid; using built-in rules")
 	}
+	if err := a.restorePushDND(); err != nil {
+		log.Print("push quiet hours could not be restored")
+	}
 	return a, nil
 }
 
