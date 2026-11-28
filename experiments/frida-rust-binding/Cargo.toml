@@ -1,0 +1,13 @@
+[package]
+name = "xn-frida-binding-probe"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+frida = { path = "vendor/frida-rust/frida" }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+strip = true
+

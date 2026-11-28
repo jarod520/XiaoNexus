@@ -39,3 +39,5 @@ node tests/test_native_wait.js
 [迁移核对历史](RUST_MIGRATION_AUDIT.md)
 
 [Go 和 Rust 实机资源及静音视频对比](RUST_LX04_BENCHMARK.md) · [Frida Rust 绑定可行性与验收目标](RUST_FRIDA_FEASIBILITY.md)
+
+官方 Frida Rust 绑定已在隔离测试进程完成消息往返和会话清理。本项目两份 Java Hook 的兼容性是下一步，网页优化随后进行。
