@@ -10,9 +10,26 @@ if ((Get-FileHash -LiteralPath $MagiskApk -Algorithm SHA256).Hash -ne 'E0D32D212
 }
 function Adb {
     param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Arguments)
-    $output = & $AdbPath -s $Device @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "ADB command failed: $($Arguments[0])" }
-    return $output
+    $info = New-Object Diagnostics.ProcessStartInfo
+    $info.FileName = $AdbPath
+    $quoted = @('-s', $Device) + $Arguments | ForEach-Object { '"' + $_.Replace('"','\"') + '"' }
+    $info.Arguments = $quoted -join ' '
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardInput = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $process = [Diagnostics.Process]::Start($info)
+    try {
+        $process.StandardInput.Close()
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        if (!$process.WaitForExit(120000)) { $process.Kill(); throw 'ADB timed out. Check the USB or wireless connection.' }
+        $message = $stderr.Result
+        if ($process.ExitCode -ne 0) { throw "ADB failed: $message" }
+        if ($message) { Write-Host $message.Trim() }
+        return $stdout.Result.Trim()
+    } finally { $process.Dispose() }
 }
 if ((Adb shell su -c 'id -u').Trim() -ne '0') { throw 'Root is required' }
 $stage = Join-Path (Split-Path (Resolve-Path $MagiskApk).Path -Parent) ('magisk-runtime-' + [Guid]::NewGuid().ToString('N'))
@@ -52,3 +69,4 @@ foreach ($file in Get-ChildItem -LiteralPath $stage -File) {
 }
 Write-Host 'MAGISK_RUNTIME_READY. Reboot normally, then verify service.d and /cache/magisk.log.'
 Write-Host "Official APK extraction retained at $stage"
+
