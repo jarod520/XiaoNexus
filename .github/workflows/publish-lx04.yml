@@ -1,5 +1,10 @@
 name: Publish signed LX04 release
 on:
+  push:
+    branches: [main]
+    paths:
+      - VERSION
+      - .github/workflows/publish-lx04.yml
   workflow_dispatch:
     inputs:
       version:
@@ -35,6 +40,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          RELEASE_VERSION=${RELEASE_VERSION:-$(tr -d '\r\n' < VERSION)}
           [[ "$RELEASE_VERSION" =~ ^V(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$ ]]
           test "$RELEASE_VERSION" = "$(tr -d '\r\n' < VERSION)"
           node tests/test_gate.js
@@ -70,6 +76,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          RELEASE_VERSION=${RELEASE_VERSION:-$(tr -d '\r\n' < VERSION)}
           test -n "$SIGNING_KEY" || { echo 'Missing lx04-release signing secret'; exit 1; }
           umask 077
           key="$(mktemp)"
@@ -93,6 +100,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          RELEASE_VERSION=${RELEASE_VERSION:-$(tr -d '\r\n' < VERSION)}
           title="XiaoNexus $RELEASE_VERSION · LX04"
           if [[ "$RELEASE_VERSION" == V52.0.0 ]]; then
             title="XiaoNexus V52.0 RC · LX04"
