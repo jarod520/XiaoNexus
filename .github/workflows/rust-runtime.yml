@@ -60,18 +60,17 @@ jobs:
           name: windows-installer
           path: .build
       - name: Package Android 8.1 ARMv7 candidates
-        env:
-          NDK_VERSION: '27.2.12479018'
         shell: bash
         run: |
           set -euo pipefail
-          sdk_root="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
-          export ANDROID_NDK_HOME="$sdk_root/ndk/$NDK_VERSION"
-          clang="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi27-clang"
-          if [[ ! -x "$clang" ]]; then
-            sdkmanager --sdk_root="$sdk_root" --install "ndk;$NDK_VERSION"
-          fi
-          test -x "$clang"
+          ndk_zip="$RUNNER_TEMP/android-ndk-r27c-linux.zip"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://dl.google.com/android/repository/android-ndk-r27c-linux.zip -o "$ndk_zip"
+          # Google's published checksum for the Linux NDK r27c distribution.
+          printf '%s  %s\n' '090e8083a715fdb1a3e402d0763c388abb03fb4e' "$ndk_zip" | sha1sum -c -
+          unzip -q "$ndk_zip" -d "$RUNNER_TEMP"
+          export ANDROID_NDK_HOME="$RUNNER_TEMP/android-ndk-r27c"
+          test -x "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi27-clang"
           curl --fail --silent --show-error --location --retry 3 \
             https://github.com/frida/frida/releases/download/16.6.6/frida-inject-16.6.6-android-arm.xz |
             xz -dc > .build/frida-inject
@@ -84,3 +83,4 @@ jobs:
           path: |
             dist/XiaoNexus-*-LX04-*-armv7.tar.gz
             dist/SHA256SUMS
+
