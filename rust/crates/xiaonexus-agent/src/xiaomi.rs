@@ -210,20 +210,25 @@ pub struct Xiaomi {
 }
 impl Xiaomi {
     pub fn devices(&mut self) -> XiaomiResult<Vec<Device>> {
-        if !self
+        let had_cached_token = self
             .tokens
             .sids
             .get("micoapi")
-            .is_some_and(|s| !s.ssecurity.is_empty() && !s.service_token.is_empty())
-        {
+            .is_some_and(|s| !s.ssecurity.is_empty() && !s.service_token.is_empty());
+        if !had_cached_token {
             self.renew_cached_sid("micoapi")?;
         }
-        let sid = &self.tokens.sids["micoapi"];
-        let cookie = format!(
-            "userId={}; serviceToken={}",
-            self.tokens.user_id, sid.service_token
-        );
-        let response=self.http.get("https://api2.mina.mi.com/admin/v2/device_list").query("master","0").query("requestId",&format!("app_ios_{}",crate::auth::random_hex().map_err(|_|"request identity unavailable")?)).set("Cookie",&cookie).set("User-Agent","MiHome/6.0.103 (com.xiaomi.mihome; build:6.0.103.1; iOS 14.4.0) Alamofire/6.0.103 MICO/iOSApp/appStore/6.0.103").call().map_err(|_|"Xiaomi speaker list unavailable")?;
+        let response = match self.request_devices() {
+            Err(ureq::Error::Status(401, _)) if had_cached_token => {
+                self.renew_cached_sid("micoapi")?;
+                self.request_devices()
+            }
+            result => result,
+        }
+        .map_err(|error| match error {
+            ureq::Error::Status(code, _) => format!("Xiaomi speaker list HTTP {code}"),
+            _ => "Xiaomi speaker list unavailable".into(),
+        })?;
         let value: Value = serde_json::from_slice(&read_bounded(response, 1 << 20)?)
             .map_err(|_| "invalid Xiaomi speaker list")?;
         if value["code"].as_i64() != Some(0) {
@@ -231,6 +236,22 @@ impl Xiaomi {
         }
         serde_json::from_value(value["data"].clone())
             .map_err(|_| "invalid Xiaomi speaker list".into())
+    }
+    fn request_devices(&self) -> Result<ureq::Response, ureq::Error> {
+        let sid = &self.tokens.sids["micoapi"];
+        let cookie = format!(
+            "userId={}; serviceToken={}",
+            self.tokens.user_id, sid.service_token
+        );
+        let request_id = crate::auth::random_hex()
+            .map_err(|_| std::io::Error::other("request identity unavailable"))?;
+        self.http
+            .get("https://api2.mina.mi.com/admin/v2/device_list")
+            .query("master", "0")
+            .query("requestId", &format!("app_ios_{request_id}"))
+            .set("Cookie", &cookie)
+            .set("User-Agent", "MiHome/6.0.103 (com.xiaomi.mihome; build:6.0.103.1; iOS 14.4.0) Alamofire/6.0.103 MICO/iOSApp/appStore/6.0.103")
+            .call()
     }
     pub fn load(path: &Path, account: &str) -> XiaomiResult<Self> {
         let store = FileTokenStore::new(path);
