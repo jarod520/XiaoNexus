@@ -60,4 +60,20 @@ Gum 的 `diet` 模式还会改变默认内存分配器，并要求 `b_ndebug=tru
 - 第二台 LX04 实测用户空间为 ARMv7，CPU 匹配 Cortex-A35，并报告 NEON。Rust 宿主使用 NDK r27c 的 Android 27 ARMv7 链接器。`target-cpu=cortex-a35` 单独重新构建只缩小约 1.4 KB。`opt-level=z`、ThinLTO 和单代码生成单元合用约缩小 40 KB，两组测试只测量产物大小。候选版采用已验证的通用 ARMv7 参数。 [Android NDK ABI](https://developer.android.com/ndk/guides/abis) · [Cargo 优化配置](https://doc.rust-lang.org/cargo/reference/profiles.html)
 - Frida 文档建议对高频 Hook 减少回调和单条消息开销。两份现有 Java 脚本仍依赖 Java/ART，后续应先测回调频率、等待动画和音频路径的 CPU 归属，只优化热点。Frida 官方 Core 已预编译，Rust 的编译选项只作用于宿主。 [Frida 性能说明](https://frida.re/docs/javascript-api/#performance-considerations)
 
+## V52.0.25 ARMv7 裁剪测试
+
+从固定的 Frida 16.6.6 源码构建，保留本机 backend、QuickJS、Java bridge。关闭 V8、GumJS Database、ObjC/Swift bridge、远端 backend、TLS/ICE 及非目标架构兼容组件。Rust 测试宿主继续使用原有绑定和 JavaScript。 [裁剪构建](https://github.com/jarod520/XiaoNexus/actions/runs/46211273348)
+
+第二台 LX04 在同一个原厂进程上交错测试三轮。每轮宿主都收到 READY 和 BLOCK 回执，并通过 stdin 结束而退出。裁剪版也通过自建进程 JavaScript 消息往返。原厂 launcher PID 在这轮未改变。
+
+| 指标 | 完整 Core Rust 宿主 | 裁剪 Core Rust 宿主 |
+| --- | ---: | ---: |
+| 文件大小 | 27,558,260 B | 9,275,712 B |
+| 空闲 PSS 平均 | 24.75 MiB | 8.93 MiB |
+| 启动到 READY 中位数 | 3.38 s | 3.13 s |
+| BLOCK 回执中位数 | 3.61 ms | 2.14 ms |
+| 三轮空闲 CPU tick 合计（每轮约 12 秒） | 2 | 1 |
+
+空闲 CPU 差异接近采样分辨率，无法据这三轮推断长期负载差异。原厂 launcher 的后台 CPU 波动较大，因此稳定性主要由服务进程持续在线、运行日志和重复功能回归验证。
+
 [复现实验源码与补丁](../experiments/frida-rust-binding/README.md)

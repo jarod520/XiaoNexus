@@ -47,3 +47,11 @@ node tests/test_native_wait.js
 第二台 LX04 通过无线 ADB 安装 V52.0.24 Doorbell，经空闲试运行后确认活动版本已切换。实机进程从版本槽运行 `xiaonexus-frida`，通过管理页登录、版本读取、门铃勿扰和系统升级状态检查。重启 XiaoNexus 服务后，EFS 再次返回标志关闭和 Hook 就绪，语音 Supervisor 返回 `READY_PASS_ALL`。原厂 launcher PID 未变，Rust Frida 宿主的当次空闲 PSS 为 24.70 MiB。安装器对大文件 ADB 上传采用更长时限，重试通过。
 
 Home Mate 可作为独立语音入口的候选。其 Android Universal APK 包含 ARMv7 离线唤醒组件，可与局域网的 Full `hm-core` 配合，后者负责多轮对话、Home Assistant 与模型回退。LX04 需要先实测原厂小爱与 Android 网关的麦克风共用、原厂播报回声、门铃优先级和长时间内存占用。可先验收只读的 Home Assistant 状态查询，再验收独立唤醒及续听窗口。 [Home Mate](https://github.com/yes999zc/home-mate) · [Android 网关](https://github.com/yes999zc/home-mate-gateway-android)
+
+## V52.0.25 裁剪 Core 和夜间显示
+
+候选包采用源码裁剪的 ARMv7 Frida Core，保留 QuickJS 简化宿主和 Java Hook 支持。第二台同机三个对照轮次，完整 Core 与裁剪 Core 的 Rust 宿主空闲 PSS 分别为 24.75 和 8.93 MiB。绑定消息回执、现有语音脚本 READY、BLOCK 和退出清理均通过。 [构建与指标](RUST_FRIDA_FEASIBILITY.md)
+
+门铃设置新增「时段内息屏」与「门铃视频时亮屏并提亮」，现有配置默认关闭这两项。同一时段可以仅息屏并保持门铃推送，也可以独立关闭门铃视频和播报。视频提亮只跟随已确认的门铃弹窗，关闭后恢复此前的背光或回到定时息屏。
+
+第二台实机用无音轨视频验证了屏幕 OFF 和背光 0、许可视频唤醒并显示、视频关闭后返回息屏，以及低亮度 8 临时升至至少 100 再恢复。测试期间保留原厂勿扰设置，手机和电视推送设置无需参与。

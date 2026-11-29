@@ -137,6 +137,9 @@ aside { margin-bottom: 16px; }
   <form id="pushDNDForm">
     <label class="check-row"><input id="doorbellPushEnabled" type="checkbox" checked>开启门铃推送</label>
     <label class="check-row"><input id="pushDNDEnabled" type="checkbox">启用定时勿扰</label>
+    <label class="check-row"><input id="dndScreenOff" type="checkbox">时段内息屏</label>
+    <label class="check-row"><input id="brightenDoorbellVideo" type="checkbox">门铃视频时亮屏并提亮</label>
+    <p class="muted">息屏和停推可独立设置。允许显示的门铃视频可以临时唤醒屏幕，结束后恢复原亮度或继续息屏。</p>
     <div class="clock-grid">
       <label>开始时间<input id="pushDNDStart" type="time" required></label>
       <label>结束时间<input id="pushDNDEnd" type="time" required></label>
@@ -313,6 +316,8 @@ async function refresh(loadModel = false) {
       const dnd = await api('device/push-dnd');
       el('doorbellPushEnabled').checked = dnd.push_enabled !== false;
       el('pushDNDEnabled').checked = dnd.enabled;
+      el('dndScreenOff').checked = dnd.screen_off === true;
+      el('brightenDoorbellVideo').checked = dnd.brighten_video === true;
       el('pushDNDStart').value = dnd.start;
       el('pushDNDEnd').value = dnd.end;
       el('pushDNDState').textContent = pushDNDMessage(dnd);
@@ -343,7 +348,14 @@ el('pushDNDForm').onsubmit = async event => {
   const button = el('savePushDND');
   button.disabled = true;
   try {
-    const dnd = await api('device/push-dnd', {push_enabled:el('doorbellPushEnabled').checked,enabled:el('pushDNDEnabled').checked,start:el('pushDNDStart').value,end:el('pushDNDEnd').value});
+    const dnd = await api('device/push-dnd', {
+      push_enabled: el('doorbellPushEnabled').checked,
+      enabled: el('pushDNDEnabled').checked,
+      screen_off: el('dndScreenOff').checked,
+      brighten_video: el('brightenDoorbellVideo').checked,
+      start: el('pushDNDStart').value,
+      end: el('pushDNDEnd').value
+    });
     el('pushDNDState').textContent = pushDNDMessage(dnd);
   } catch (error) {
     el('pushDNDState').textContent = error.message;

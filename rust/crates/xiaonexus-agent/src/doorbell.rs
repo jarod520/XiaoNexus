@@ -6,6 +6,7 @@ use std::{
 #[derive(Default)]
 pub struct Doorbell {
     hold_until: Option<Instant>,
+    pub video_active: bool,
 }
 pub fn update_blocked(state: &std::sync::atomic::AtomicBool, blocked: bool) -> bool {
     let was_blocked = state.swap(blocked, std::sync::atomic::Ordering::AcqRel);
@@ -13,6 +14,7 @@ pub fn update_blocked(state: &std::sync::atomic::AtomicBool, blocked: bool) -> b
 }
 impl Doorbell {
     pub fn observe(&mut self, body: Result<&[u8], ()>, now: Instant) -> bool {
+        self.video_active = false;
         #[derive(Deserialize)]
         struct Popup {
             id: String,
@@ -26,6 +28,7 @@ impl Doorbell {
             .and_then(|b| serde_json::from_slice::<State>(b).ok());
         let Some(value) = value else { return true };
         let active = value.popups.iter().any(|p| p.id == "doorbell-shared-live");
+        self.video_active = active;
         if active {
             self.hold_until = Some(now + Duration::from_secs(8));
         }

@@ -560,7 +560,7 @@ pub fn entry() -> Result<(), String> {
         }
     }
     state.restore_speaker();
-    if FLAVOR == "doorbell" {
+    let display_worker = {
         let state = state.clone();
         thread::spawn(move || {
             let http = ureq::AgentBuilder::new()
@@ -568,21 +568,39 @@ pub fn entry() -> Result<(), String> {
                 .redirects(0)
                 .build();
             let mut guard = crate::doorbell::Doorbell::default();
+            let mut display = crate::display::Display::new(&state.dir);
+            let mut warned = false;
             while !state.stop.load(Ordering::Relaxed) {
-                let blocked = guard.check(&http);
-                if crate::doorbell::update_blocked(&state.doorbell_blocked, blocked) {
-                    state.preempt();
-                    state.event("doorbell_blocked");
+                if FLAVOR == "doorbell" {
+                    let blocked = guard.check(&http);
+                    if crate::doorbell::update_blocked(&state.doorbell_blocked, blocked) {
+                        state.preempt();
+                        state.event("doorbell_blocked");
+                    }
                 }
-                thread::sleep(Duration::from_millis(250));
+                let target = crate::display::target(
+                    &state.dnd.lock().unwrap(),
+                    guard.video_active,
+                    chrono::Utc::now().timestamp(),
+                );
+                if display.update(target).is_err() && !warned {
+                    eprintln!("XiaoNexus LX04 display control failed");
+                    warned = true;
+                }
+                thread::sleep(Duration::from_millis(if FLAVOR == "doorbell" {
+                    250
+                } else {
+                    1000
+                }));
             }
-        });
-    }
+        })
+    };
     eprintln!("XiaoNexus answer receiver ready on 127.0.0.1");
     while !state.stop.load(Ordering::Relaxed) {
         thread::sleep(Duration::from_millis(100));
     }
     state.preempt();
+    let _ = display_worker.join();
     let _ = loopback.join();
     Ok(())
 }

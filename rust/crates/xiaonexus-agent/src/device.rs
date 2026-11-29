@@ -60,6 +60,10 @@ pub struct PushDnd {
     pub enabled: bool,
     pub start: String,
     pub end: String,
+    #[serde(default)]
+    pub screen_off: bool,
+    #[serde(default)]
+    pub brighten_video: bool,
 }
 impl Default for PushDnd {
     fn default() -> Self {
@@ -68,6 +72,8 @@ impl Default for PushDnd {
             enabled: false,
             start: "22:00".into(),
             end: "08:00".into(),
+            screen_off: false,
+            brighten_video: false,
         }
     }
 }
@@ -91,16 +97,19 @@ impl PushDnd {
         Ok(())
     }
     pub fn active_at_unix(&self, seconds: i64) -> DeviceResult<bool> {
+        let in_window = self.in_window_at_unix(seconds)?;
+        Ok(self.enabled && in_window)
+    }
+    pub fn in_window_at_unix(&self, seconds: i64) -> DeviceResult<bool> {
         self.validate()?;
         let minute = ((seconds + 28800).rem_euclid(86400) / 60) as u16;
         let start = minute_of_day(&self.start)?;
         let end = minute_of_day(&self.end)?;
-        Ok(self.enabled
-            && if start < end {
-                minute >= start && minute < end
-            } else {
-                minute >= start || minute < end
-            })
+        Ok(if start < end {
+            minute >= start && minute < end
+        } else {
+            minute >= start || minute < end
+        })
     }
     /// Same UTC kernel rules as the Go baseline; localhost and other devices are excluded by the INPUT jump.
     pub fn iptables_rules(&self) -> DeviceResult<String> {
@@ -199,6 +208,7 @@ mod tests {
             enabled: true,
             start: "08:00".into(),
             end: "22:00".into(),
+            ..Default::default()
         };
         assert!(d.active_at_unix(0).unwrap());
         assert!(!d.active_at_unix(14 * 3600).unwrap());

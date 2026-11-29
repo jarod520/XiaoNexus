@@ -1,10 +1,8 @@
 name: Frida Core ARMv7 experiment
 
 on:
-  push:
-    branches: [rust-full-runtime]
-    paths: [".github/workflows/frida-core-armv7.yml"]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

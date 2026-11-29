@@ -3,6 +3,7 @@ pub mod auth;
 #[cfg(test)]
 mod compat_tests;
 pub mod device;
+mod display;
 pub mod doorbell;
 pub mod http;
 pub mod jobs;
