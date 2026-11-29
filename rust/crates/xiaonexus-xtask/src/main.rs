@@ -10,6 +10,10 @@ use std::{
 };
 const KEY: &str = "6cab32a653717b8888a7389e85e83a71c164a3e8fe4206ddc57467e1d904d08c";
 const FRIDA_SHA: &str = "7a2d047f3c6453c5e5cd66468418f7fd0317634692d6b87b57231cb0f912531c";
+const RUST_FRIDA: &str = "frida/xiaonexus-frida";
+fn executable(name: &str) -> bool {
+    name.starts_with("bin/") || matches!(name, "frida/frida-inject" | RUST_FRIDA)
+}
 fn hex(b: &[u8]) -> String {
     b.iter().map(|v| format!("{v:02x}")).collect()
 }
@@ -80,8 +84,20 @@ fn package(
         );
     }
     files.insert("frida/frida-inject".into(), frida);
+    if let Some(path) = std::env::var_os("XIAONEXUS_RUST_FRIDA") {
+        let binary = fs::read(path).map_err(|_| "Rust Frida host unavailable")?;
+        if !binary.starts_with(b"\x7fELF\x01\x01") || binary.get(18..20) != Some(&[40, 0]) {
+            return Err("Rust Frida host is not Android ARM".into());
+        }
+        files.insert(RUST_FRIDA.into(), binary);
+    }
     files.insert("VERSION".into(), format!("{version}\n").into_bytes());
-    files.insert("README_TEST.txt".into(),format!("XiaoNexus {version} Rust {flavor} candidate\nRoot/ADB is required. Unpack the entire archive.\nWindows: XiaoNexus-Install.exe install --adb D:\\LX04\\platform-tools\\adb.exe --device <IP>:5555\nThis installs the Rust Agent, Supervisor and resident, preserving private configuration and a device-side backup.\nUse the local setup URL printed by the installer; change the initial password before entering account/model credentials.\nThe Frida 16.6.6 injector and existing EFS/voice scripts remain unchanged.\n").into_bytes());
+    let frida_host = if files.contains_key(RUST_FRIDA) {
+        "This version uses the Rust Frida 16.6.6 host. Older slots use frida-inject."
+    } else {
+        "This version uses frida-inject 16.6.6."
+    };
+    files.insert("README_TEST.txt".into(),format!("XiaoNexus {version} Rust {flavor} candidate\nRoot/ADB is required. Unpack the entire archive.\nWindows: XiaoNexus-Install.exe install --adb D:\\LX04\\platform-tools\\adb.exe --device <IP>:5555\nThis installs the Rust Agent, Supervisor and resident, preserving private configuration and a device-side backup.\nUse the local setup URL printed by the installer; change the initial password before entering account/model credentials.\n{frida_host}\n").into_bytes());
     let sums = files
         .iter()
         .map(|(name, data)| format!("{}  {name}\n", hex(&Sha256::digest(data))))
@@ -100,13 +116,11 @@ fn package(
         header.set_uid(0);
         header.set_gid(0);
         header.set_mtime(0);
-        header.set_mode(
-            if name.starts_with("bin/") || name == "frida/frida-inject" || name.ends_with(".exe") {
-                0o700
-            } else {
-                0o600
-            },
-        );
+        header.set_mode(if executable(&name) || name.ends_with(".exe") {
+            0o700
+        } else {
+            0o600
+        });
         header.set_cksum();
         tar.append_data(&mut header, name, &data[..])
             .map_err(|_| "archive write failed")?;
@@ -236,11 +250,16 @@ struct Adb {
 }
 impl Adb {
     fn run(&self, args: &[&str]) -> Result<String, String> {
+        let timeout = if args.first() == Some(&"push") {
+            600
+        } else {
+            120
+        };
         let bytes = checked(
             Command::new(&self.path)
                 .args(["-s", &self.device])
                 .args(args),
-            120,
+            timeout,
         )?;
         String::from_utf8(bytes).map_err(|_| "ADB returned invalid output".into())
     }
@@ -390,11 +409,13 @@ fn install(options: &BTreeMap<String, String>) -> Result<(), String> {
             || n.starts_with("resident/")
             || n.as_str() == "VERSION"
     }) {
-        let mode = if name.starts_with("bin/") || name == "frida/frida-inject" {
-            "700"
-        } else {
-            "600"
-        };
+        let mode = if executable(name) { "700" } else { "600" };
+        if name == RUST_FRIDA {
+            adb.shell(&format!(
+                "cp {protected_stage}/{name} {slot}/{name} && chmod {mode} {slot}/{name}"
+            ))?;
+            continue;
+        }
         adb.shell(&format!("cp {protected_stage}/{name} /data/adb/xiaonexus/{name}.new && chmod {mode} /data/adb/xiaonexus/{name}.new && mv /data/adb/xiaonexus/{name}.new /data/adb/xiaonexus/{name}"))?;
         if name.starts_with("bin/") || name == "frida/lx04_nexus_gate.js" {
             adb.shell(&format!(

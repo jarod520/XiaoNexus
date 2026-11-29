@@ -76,6 +76,17 @@ fn existing(name: &str) -> Result<Option<u32>, String> {
     }
     Ok(Some(ids[0].parse().map_err(|_| "invalid runtime PID")?))
 }
+fn injector_running() -> Result<bool, String> {
+    Ok(existing("xiaonexus-frida")?.is_some() || existing("frida-inject")?.is_some())
+}
+fn injector(base: &Path, runtime: &Path) -> PathBuf {
+    let slot = runtime.join("frida/xiaonexus-frida");
+    if slot.is_file() {
+        slot
+    } else {
+        base.join("frida/frida-inject")
+    }
+}
 fn stop_agent(runtime: &Path, owned: &mut Option<ChildGuard>) -> Result<(), String> {
     if let Some(pid) = existing("xiaonexus-agent")? {
         if fs::read_link(format!("/proc/{pid}/exe")).map_err(|_| "Agent executable unavailable")?
@@ -144,14 +155,13 @@ fn spawn_logged(path: &Path, args: &[&str], log: &Path) -> Result<ChildGuard, St
             .map_err(|_| "runtime process launch failed")?,
     ))
 }
-fn efs_once(base: &Path, pid: u32, stop: &AtomicBool) -> Result<(), String> {
-    if existing("frida-inject")?.is_some() || existing("xiaonexus-supervisor")?.is_some() {
+fn efs_once(base: &Path, injector: &Path, pid: u32, stop: &AtomicBool) -> Result<(), String> {
+    if injector_running()? || existing("xiaonexus-supervisor")?.is_some() {
         return Err("EFS injector busy".into());
     }
-    let injector = base.join("frida/frida-inject");
     let script = base.join("resident/efs_recover.js");
     let out = xiaonexus_platform::bounded_command(
-        &mut Command::new(&injector).arg("--version"),
+        &mut Command::new(injector).arg("--version"),
         Duration::from_secs(3),
         100,
     )
@@ -290,8 +300,9 @@ pub fn run(base: &Path) -> Result<(), String> {
                 continue;
             }
         };
+        let injector = injector(base, &runtime);
         if pid != last_oem {
-            if existing("frida-inject")?.is_some() || existing("xiaonexus-supervisor")?.is_some() {
+            if injector_running()? || existing("xiaonexus-supervisor")?.is_some() {
                 log(base, "EFS_WAIT_INJECTOR_BUSY");
                 sleep(15, &stop, &disabled);
                 continue;
@@ -301,7 +312,7 @@ pub fn run(base: &Path) -> Result<(), String> {
                 continue;
             }
             log(base, "EFS_ONCE_START");
-            if efs_once(base, pid, &stop).is_err() {
+            if efs_once(base, &injector, pid, &stop).is_err() {
                 failures += 1;
                 log(base, "EFS_ONCE_FAILED");
                 sleep(15, &stop, &disabled);
@@ -330,7 +341,7 @@ pub fn run(base: &Path) -> Result<(), String> {
             log(base, "AGENT_LAUNCH_REQUESTED");
             sleep(5, &stop, &disabled);
         }
-        if existing("xiaonexus-supervisor")?.is_some() || existing("frida-inject")?.is_some() {
+        if existing("xiaonexus-supervisor")?.is_some() || injector_running()? {
             log(base, "INJECTOR_ALREADY_PRESENT");
             sleep(15, &stop, &disabled);
             continue;
@@ -347,6 +358,8 @@ pub fn run(base: &Path) -> Result<(), String> {
             Command::new(runtime.join("bin/xiaonexus-supervisor"))
                 .args([
                     "--enable",
+                    "--injector",
+                    injector.to_str().ok_or("invalid injector path")?,
                     "--script",
                     runtime
                         .join("frida/lx04_nexus_gate.js")
@@ -588,6 +601,7 @@ pub fn stop(base: &Path) -> Result<(), String> {
         "xiaonexus-resident",
         "xiaonexus-supervisor",
         "xiaonexus-agent",
+        "xiaonexus-frida",
         "frida-inject",
     ] {
         let output = android("pidof", &[name]).unwrap_or_default();

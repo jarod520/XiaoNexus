@@ -44,12 +44,20 @@ Frida 官方 Rust 绑定可用于构建 Rust 宿主。Frida Core 保留 GumJS、
 | 空闲平均 PSS | 24.84 MiB | 24.71 MiB |
 | 每轮 5 秒空闲 CPU tick 增量 | 0 | 0 |
 
-Rust 的直接 RPC 路径在本轮少约 5 毫秒。启动和空闲 PSS 接近。测试未进入实际识别、模型回复和播报链路，候选运行包仍使用 `frida-inject`。
+Rust 的直接 RPC 路径在本轮少约 5 毫秒。启动和空闲 PSS 接近。测试未进入实际识别、模型回复和播报链路。
 
 ## 可继续裁剪的上游组件
 
 Frida 维护者给出的 Linux ARM 裁剪记录表明，移除 V8 对 agent 文件的体积影响最大，其次是 TLS/ICE 和 SQLite。该记录测量的是二进制体积，LX04 的收益要重新测量。 [社区讨论](https://github.com/frida/frida/issues/1760) · [维护者实测](https://gist.github.com/oleavr/d6bd00b47771e834105d8cc42c9767b2)
 
 按 16.6.6 固定的源码选项，可以单独构建 ARM Core devkit，保留 local backend、QuickJS 和 Java bridge，关闭 V8、GumJS Database、ObjC/Swift bridge 和远程相关的 backend。编译器、TLS/ICE、server、portal 和 gadget 也可分别关闭。后续比较同一裁剪版 Core 下的两个宿主，避免把 Core 的收益归到 Rust 绑定。当前 Windows 未启用 WSL，这轮使用官方预编译 devkit，源码功能裁剪尚未构建。 [固定版本 Gum 选项](https://github.com/frida/frida-gum/blob/752bf40177955badb661dd2c803ccdbd8a285ea4/meson.options) · [固定版本 Core 选项](https://github.com/frida/frida-core/blob/ba7d01f23234c20ef58fa87e8cf1ba35ec14d211/meson.options)
+
+Gum 的 `diet` 模式还会改变默认内存分配器，并要求 `b_ndebug=true`。先比较关闭可选功能的版本，再单独试 `diet`，记录宿主与 launcher 的 PSS、READY 时间和长时间运行的稳定性。 [固定版本构建逻辑](https://github.com/frida/frida-gum/blob/752bf40177955badb661dd2c803ccdbd8a285ea4/meson.build)
+
+## V52.0.24 ARMv7 候选宿主
+
+- 候选版本将 Rust 宿主放在各自的版本槽中。现有语音和 EFS 脚本继续运行在 QuickJS。旧槽没有 Rust 宿主时使用原有 `frida-inject`，可沿用版本试运行及回退。
+- 第二台 LX04 实测用户空间为 ARMv7，CPU 匹配 Cortex-A35，并报告 NEON。Rust 宿主使用 NDK r27c 的 Android 27 ARMv7 链接器。`target-cpu=cortex-a35` 单独重新构建只缩小约 1.4 KB。`opt-level=z`、ThinLTO 和单代码生成单元合用约缩小 40 KB，两组测试只测量产物大小。候选版采用已验证的通用 ARMv7 参数。 [Android NDK ABI](https://developer.android.com/ndk/guides/abis) · [Cargo 优化配置](https://doc.rust-lang.org/cargo/reference/profiles.html)
+- Frida 文档建议对高频 Hook 减少回调和单条消息开销。两份现有 Java 脚本仍依赖 Java/ART，后续应先测回调频率、等待动画和音频路径的 CPU 归属，只优化热点。Frida 官方 Core 已预编译，Rust 的编译选项只作用于宿主。 [Frida 性能说明](https://frida.re/docs/javascript-api/#performance-considerations)
 
 [复现实验源码与补丁](../experiments/frida-rust-binding/README.md)

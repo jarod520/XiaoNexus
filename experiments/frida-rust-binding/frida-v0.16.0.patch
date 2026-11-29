@@ -9,7 +9,15 @@
      _script_ptr: *mut _FridaScript,
      message: *const i8,
      data: *const frida_sys::_GBytes,
-@@ -119,7 +119,10 @@
+@@ -113,13 +113,17 @@
+ 
+     match formatted_msg {
+         Message::Send(msg) => {
+-            if msg.payload.r#type == "frida:rpc" {
++            // XiaoNexus uses ID zero for commands acknowledged through stdout.
++            if msg.payload.r#type == "frida:rpc" && msg.payload.id != 0 {
+                 let callback_handler: *mut CallbackHandler = user_data as _;
+                 on_message(callback_handler.as_mut().unwrap(), Message::Send(msg));
              }
          }
          _ => {
@@ -21,7 +29,7 @@
  
              // Retrieve extra message data, if any.
              if data.is_null() {
-@@ -252,7 +255,7 @@
+@@ -252,7 +256,7 @@
              let callback = Some(std::mem::transmute::<
                  *mut std::ffi::c_void,
                  unsafe extern "C" fn(),
@@ -30,7 +38,7 @@
  
              frida_sys::g_signal_connect_data(
                  self.script_ptr as _,
-@@ -280,7 +283,9 @@
+@@ -280,7 +284,9 @@
                  std::ptr::null_mut()
              };
              frida_sys::frida_script_post(self.script_ptr as _, message.as_ptr() as _, g_data);

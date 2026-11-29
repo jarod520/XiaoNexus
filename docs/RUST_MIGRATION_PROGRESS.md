@@ -40,8 +40,10 @@ node tests/test_native_wait.js
 
 [Go 和 Rust 实机资源及静音视频对比](RUST_LX04_BENCHMARK.md) · [Frida Rust 绑定可行性与验收目标](RUST_FRIDA_FEASIBILITY.md)
 
-经补丁修复的官方 Frida Rust 绑定通过隔离脚本、原有语音 Hook 的 READY 与 BLOCK 流程、EFS Hook 清理，以及 launcher 稳定性验证。关闭全量动态符号导出后，Rust 宿主同机空闲 PSS 为 24.71 MiB，现有注入器为 24.84 MiB。两者冷启动约 3.5 秒，候选运行包保留原有 `frida-inject`，后续可比较裁剪版 Core 和实际语音延迟。
+经补丁修复的官方 Frida Rust 绑定通过隔离脚本、原有语音 Hook 的 READY 与 BLOCK 流程、EFS Hook 清理，以及 launcher 稳定性验证。关闭全量动态符号导出后，Rust 宿主同机空闲 PSS 为 24.71 MiB，现有注入器为 24.84 MiB。两者冷启动约 3.5 秒。V52.0.24 候选版使用 Rust 宿主，后续可比较裁剪版 Core 和实际语音延迟。
 
 管理页改用桌面双列和手机单列，门铃推送与系统升级设置相邻，首次改密显示在设备概览之后。系统升级按钮简写为「保存」。使用本机 Edge 对模拟接口验证了登录、首次改密表单、门铃勿扰和系统升级设置的提交，以及窄屏布局。
+
+第二台 LX04 通过无线 ADB 安装 V52.0.24 Doorbell，经空闲试运行后确认活动版本已切换。实机进程从版本槽运行 `xiaonexus-frida`，通过管理页登录、版本读取、门铃勿扰和系统升级状态检查。重启 XiaoNexus 服务后，EFS 再次返回标志关闭和 Hook 就绪，语音 Supervisor 返回 `READY_PASS_ALL`。原厂 launcher PID 未变，Rust Frida 宿主的当次空闲 PSS 为 24.70 MiB。安装器对大文件 ADB 上传采用更长时限，重试通过。
 
 Home Mate 可作为独立语音入口的候选。其 Android Universal APK 包含 ARMv7 离线唤醒组件，可与局域网的 Full `hm-core` 配合，后者负责多轮对话、Home Assistant 与模型回退。LX04 需要先实测原厂小爱与 Android 网关的麦克风共用、原厂播报回声、门铃优先级和长时间内存占用。可先验收只读的 Home Assistant 状态查询，再验收独立唤醒及续听窗口。 [Home Mate](https://github.com/yes999zc/home-mate) · [Android 网关](https://github.com/yes999zc/home-mate-gateway-android)

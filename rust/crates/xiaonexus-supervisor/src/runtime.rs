@@ -54,9 +54,18 @@ fn oem_pid() -> Result<u32, String> {
             .map_err(|_| "OEM process list unavailable")?,
     )
 }
-struct ManagedChild(Child);
+struct ManagedChild(Child, bool);
 impl Drop for ManagedChild {
     fn drop(&mut self) {
+        if self.1 {
+            let deadline = Instant::now() + Duration::from_millis(750);
+            while Instant::now() < deadline {
+                if self.0.try_wait().ok().flatten().is_some() {
+                    return;
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+        }
         let _ = self.0.kill();
         let _ = self.0.wait();
     }
@@ -251,6 +260,7 @@ pub fn run(
             .stderr(Stdio::null())
             .spawn()
             .map_err(|_| "Frida launch failed")?,
+        injector.ends_with("/xiaonexus-frida"),
     );
     let mut c = Control {
         input: inject.0.stdin.take().unwrap(),
@@ -266,6 +276,7 @@ pub fn run(
             .stderr(Stdio::null())
             .spawn()
             .map_err(|_| "logcat launch failed")?,
+        false,
     );
     let (tx, rx) = mpsc::sync_channel(256);
     scan(inject.0.stdout.take().unwrap(), tx.clone(), false);
@@ -563,7 +574,7 @@ pub fn entry() -> Result<i32, String> {
     )
     .map_err(|_| "Frida unavailable")?;
     if out.trim_ascii() != b"16.6.6" {
-        return Err("requires official frida-inject 16.6.6 android-arm".into());
+        return Err("requires a Frida Core 16.6.6 Android ARM host".into());
     }
     let stop = Arc::new(AtomicBool::new(false));
     let signal = stop.clone();

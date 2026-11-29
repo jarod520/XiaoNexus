@@ -8,6 +8,8 @@
 
 未修改的官方封装在同一设备的消息测试中触发 SIGSEGV。隔离补丁修正了回调上下文类型，并在有二进制数据时才释放其引用。复测覆盖 JS 加载、消息往返、脚本卸载、会话断开及测试进程清理。
 
+`xiaonexus-frida` 是由同一 Cargo 项目构建的运行时宿主。云端候选构建使用 `--bin xiaonexus-frida`，打包后由 Rust Resident 根据当前版本槽选择。生产模式使用 stdin 传递现有控制命令，语音 Hook 的 stdout 事件由 Supervisor 处理。Rust 分支沿用试运行窗口。
+
 两种 Java 脚本验证模式专用于已安装 `V52.0.23` 的 Rust 测试机。先用设备上的 Agent 执行 `--stop-runtime` 并确认现有注入器退出，随后每次只运行一个模式。测试结束后删除 `/data/adb/xiaonexus/disabled` 并执行 Agent 的 `--start-resident` 恢复运行，同时检查 Supervisor 日志中的 `READY_PASS_ALL`。语音和 EFS 两个模式都要求 launcher PID 前后一致。
 
 | 模式 | 预期回执 |

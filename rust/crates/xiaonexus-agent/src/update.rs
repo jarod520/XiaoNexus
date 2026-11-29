@@ -122,7 +122,9 @@ pub fn extract_update(dst: &Path, src: impl Read) -> Result<(), String> {
                 .unwrap_or(path.to_str().unwrap())
                 .to_string();
             let mode = match path.as_str() {
-                "bin/xiaonexus-agent" | "bin/xiaonexus-supervisor" => 0o700,
+                "bin/xiaonexus-agent" | "bin/xiaonexus-supervisor" | "frida/xiaonexus-frida" => {
+                    0o700
+                }
                 "frida/lx04_nexus_gate.js" => 0o600,
                 _ => continue,
             };
@@ -144,12 +146,24 @@ pub fn extract_update(dst: &Path, src: impl Read) -> Result<(), String> {
         }
     }
     io::copy(&mut bounded, &mut io::sink()).map_err(|_| "invalid compressed update")?;
-    if bounded.limit() == 0 || seen.len() != 3 {
+    let required = [
+        "bin/xiaonexus-agent",
+        "bin/xiaonexus-supervisor",
+        "frida/lx04_nexus_gate.js",
+    ];
+    if bounded.limit() == 0 || required.iter().any(|name| !seen.contains(*name)) {
         return Err("incomplete or oversized runtime archive".into());
     }
-    for name in ["xiaonexus-agent", "xiaonexus-supervisor"] {
+    for name in [
+        "bin/xiaonexus-agent",
+        "bin/xiaonexus-supervisor",
+        "frida/xiaonexus-frida",
+    ] {
+        if name == "frida/xiaonexus-frida" && !seen.contains(name) {
+            continue;
+        }
         let mut header = [0; 20];
-        fs::File::open(dst.join("bin").join(name))
+        fs::File::open(dst.join(name))
             .and_then(|mut f| f.read_exact(&mut header))
             .map_err(|_| "invalid update executable")?;
         if &header[..4] != b"\x7fELF"
@@ -237,6 +251,44 @@ mod tests {
             "invalid archive entry"
         );
         let _ = fs::remove_dir_all(path);
+    }
+    #[test]
+    fn extraction_checks_optional_frida_host_architecture() {
+        let mut arm = [0u8; 20];
+        arm[..6].copy_from_slice(b"\x7fELF\x01\x01");
+        arm[18] = 40;
+        let path = std::env::temp_dir().join(format!("xn-extract-host-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&path);
+        for (name, host) in [
+            ("legacy", None),
+            ("arm", Some(&arm[..])),
+            ("invalid", Some(&b"x"[..])),
+        ] {
+            let dst = path.join(name);
+            let encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+            let mut tar = tar::Builder::new(encoder);
+            for (member, content) in [
+                ("bin/xiaonexus-agent", Some(&arm[..])),
+                ("bin/xiaonexus-supervisor", Some(&arm[..])),
+                ("frida/lx04_nexus_gate.js", Some(&b"js"[..])),
+                ("frida/xiaonexus-frida", host),
+            ] {
+                if let Some(content) = content {
+                    let mut header = tar::Header::new_gnu();
+                    header.set_size(content.len() as u64);
+                    header.set_mode(0o700);
+                    header.set_cksum();
+                    tar.append_data(&mut header, member, content).unwrap();
+                }
+            }
+            let zip = tar.into_inner().unwrap().finish().unwrap();
+            let result = extract_update(&dst, &zip[..]);
+            assert_eq!(result.is_ok(), name != "invalid");
+            if name == "arm" {
+                assert_eq!(fs::read(dst.join("frida/xiaonexus-frida")).unwrap(), arm);
+            }
+        }
+        fs::remove_dir_all(path).unwrap();
     }
     #[test]
     fn strict_release_versions() {

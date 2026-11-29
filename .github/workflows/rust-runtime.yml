@@ -6,6 +6,7 @@ on:
     paths:
       - "rust/**"
       - "runtime/**"
+      - "experiments/frida-rust-binding/**"
       - ".github/workflows/rust-runtime.yml"
   workflow_dispatch:
 
@@ -59,6 +60,10 @@ jobs:
         with:
           name: windows-installer
           path: .build
+      - name: Install bindgen dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libclang-dev
       - name: Package Android 8.1 ARMv7 candidates
         shell: bash
         run: |
@@ -70,11 +75,38 @@ jobs:
           printf '%s  %s\n' '090e8083a715fdb1a3e402d0763c388abb03fb4e' "$ndk_zip" | sha1sum -c -
           unzip -q "$ndk_zip" -d "$RUNNER_TEMP"
           export ANDROID_NDK_HOME="$RUNNER_TEMP/android-ndk-r27c"
-          test -x "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi27-clang"
+          ndk="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
+          test -x "$ndk/bin/armv7a-linux-androideabi27-clang"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/frida/frida/releases/download/16.6.6/frida-core-devkit-16.6.6-android-arm.tar.xz \
+            -o .build/frida-core.tar.xz
+          printf '%s  %s\n' '4f19935b3961549e4376da41a660e9557eaf9cc931613fd811a2398118808d9e' .build/frida-core.tar.xz | sha256sum -c -
+          mkdir "$PWD/.build/frida-core"
+          kit="$PWD/.build/frida-core"
+          tar -xf .build/frida-core.tar.xz -C "$kit"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://codeload.github.com/frida/frida-rust/tar.gz/refs/tags/v0.16.0 \
+            -o .build/frida-rust.tar.gz
+          printf '%s  %s\n' '32871235c1200d743ca9f5c65d35cfb63a71bfde87186d1579f7a05e03022ccc' .build/frida-rust.tar.gz | sha256sum -c -
+          probe="$PWD/experiments/frida-rust-binding"
+          vendor="$probe/vendor/frida-rust"
+          mkdir -p "$vendor"
+          tar -xf .build/frida-rust.tar.gz --strip-components=1 -C "$vendor"
+          patch -d "$vendor" -p1 -i "$probe/frida-v0.16.0.patch"
+          cp "$kit/frida-core.h" "$vendor/frida-sys/frida-core.h"
+          builtins="$("$ndk/bin/clang" --print-resource-dir)/lib/linux/libclang_rt.builtins-arm-android.a"
+          test -f "$builtins"
+          (
+            export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$ndk/bin/armv7a-linux-androideabi27-clang"
+            export BINDGEN_EXTRA_CLANG_ARGS_armv7_linux_androideabi="--target=armv7a-linux-androideabi27 --sysroot=$ndk/sysroot -I$kit"
+            export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS="-Lnative=$kit -llog -ldl -lm -latomic -Clink-arg=$builtins"
+            cargo build --manifest-path "$probe/Cargo.toml" --locked --release --target armv7-linux-androideabi --bin xiaonexus-frida
+          )
           curl --fail --silent --show-error --location --retry 3 \
             https://github.com/frida/frida/releases/download/16.6.6/frida-inject-16.6.6-android-arm.xz |
             xz -dc > .build/frida-inject
-          cargo run --manifest-path rust/Cargo.toml --locked --release -p xiaonexus-xtask -- \
+          XIAONEXUS_RUST_FRIDA="$probe/target/armv7-linux-androideabi/release/xiaonexus-frida" \
+            cargo run --manifest-path rust/Cargo.toml --locked --release -p xiaonexus-xtask -- \
             build "$PWD" "$PWD/dist" "$PWD/.build/frida-inject" "$PWD/.build/xiaonexus-xtask.exe"
       - uses: actions/upload-artifact@v4
         with:
@@ -83,4 +115,3 @@ jobs:
           path: |
             dist/XiaoNexus-*-LX04-*-armv7.tar.gz
             dist/SHA256SUMS
-
