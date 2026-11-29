@@ -57,6 +57,14 @@ button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-v
 details { margin-top: 14px; padding: 11px 0 0; border-top: 1px solid var(--border); }
 summary { cursor: pointer; font-weight: 650; }
 details[open] > summary { margin-bottom: 12px; }
+.xiaomi-warning {
+  padding: 12px 14px; border: 1px solid #edbd93; border-inline-start: 4px solid #9c4217;
+  border-radius: 8px; background: #fff4e8; color: #792c12; font-weight: 700;
+}
+#xiaomiEditTitle.xiaomi-recovery {
+  display: list-item; width: fit-content; list-style-position: inside; min-height: 44px; padding: 9px 15px;
+  border: 1px solid #d0e1e1; border-radius: 8px; background: #e9f2f2; color: #244c4e;
+}
 .active-rules { margin: 6px 0 8px; overflow-wrap: anywhere; }
 .active-rules ul { margin: 4px 0; padding-inline-start: 22px; }
 .card-status, pre { background: var(--soft); border-radius: 8px; padding: 9px 12px; }
@@ -88,9 +96,8 @@ aside { margin-bottom: 16px; }
 </section>
 <section id="xiaomiCard" hidden>
   <h2>小米账号与音箱</h2>
-  <p id="xiaomiState"></p>
+  <p id="xiaomiState" role="status"></p>
   <button class="secondary" id="testSpeaker" hidden>试播一句</button>
-  <p class="muted">只能绑定安装了当前 XiaoNexus 的这台 LX04。其他音箱即使在同一账号下，也不会出现在绑定列表中。</p>
   <p id="protectedHint" class="muted" hidden>通过安装器提供的本机入口或可信 HTTPS 连接操作授权、试播和新密钥填写。</p>
   <details id="xiaomiEdit">
     <summary id="xiaomiEditTitle">绑定小米音箱</summary>
@@ -112,6 +119,7 @@ aside { margin-bottom: 16px; }
     </form>
     <button class="secondary" id="xiaomiCancel" hidden>取消授权</button>
   </details>
+  <p class="muted">只能绑定安装了当前 XiaoNexus 的这台 LX04。其他音箱即使在同一账号下，也不会出现在绑定列表中。</p>
 </section>
 
 <section id="modelCard" hidden>
@@ -269,6 +277,8 @@ function signedOut() {
   el('xiaomiPassword').value = '';
   el('xiaomiCode').value = '';
   clearTimeout(xiaomiTimer);
+  el("xiaomiEdit").open = false;
+  lastXiaomiState = undefined;
   renderOldUpdates([]);
   modelLoaded = false;
   rulesLoaded = false;
@@ -552,7 +562,6 @@ function renderSetup() {
   } else if (!status.initial && password.nextElementSibling !== el("eventCard")) {
     el("eventCard").before(password);
   }
-  if (!bound && status.protected && !status.initial) el("xiaomiEdit").open = true;
   if (bound && (!status.model.keySet || (status.setup && !status.modelTested))) el("modelEdit").open = true;
 }
 function renderXiaomi() {
@@ -580,14 +589,24 @@ function renderXiaomi() {
     rate_limited:"小米暂时限制登录，请稍后再试。"
   };
   const busy = ["working","otp","select"].includes(x.state);
-  if (x.bound && x.state === "authorized" && lastXiaomiState !== "authorized") {
+  const unavailable = x.saved && !x.bound;
+  const needsAttention = x.reauthorize || unavailable;
+  const firstBinding = lastXiaomiState === undefined && !x.saved && !x.bound && !x.reauthorize;
+  if (x.bound && !x.reauthorize && x.state === "authorized" && lastXiaomiState !== "authorized") {
     el("xiaomiEdit").open = false;
+  } else if (status.protected && !status.initial && (busy || firstBinding)) {
+    el("xiaomiEdit").open = true;
   }
-  lastXiaomiState = x.state;
-  el("xiaomiState").textContent = x.reauthorize ? "小米音箱授权已失效，AI 接管已暂停。请重新绑定音箱。" :
+  lastXiaomiState = status.initial ? undefined : x.state;
+  const state = el("xiaomiState");
+  const message = x.reauthorize ? "小米音箱授权已失效，AI 接管已暂停。请重新登录小米账号。" :
     x.bound ? "音箱已授权，可发送试播。" :
-    x.saved ? "已保存绑定，但暂时无法连接音箱。请检查网络，或尝试重新绑定。" : "尚未绑定音箱。";
-  el("xiaomiEditTitle").textContent = x.bound ? "更换绑定" : x.saved ? "重新绑定" : "绑定小米音箱";
+    unavailable ? "暂时无法连接已绑定的音箱。请检查音箱网络，稍后重试。" : "尚未绑定音箱。";
+  state.classList.toggle("xiaomi-warning", needsAttention);
+  if (state.textContent !== message) state.textContent = message;
+  const editTitle = el("xiaomiEditTitle");
+  editTitle.classList.toggle("xiaomi-recovery", needsAttention);
+  editTitle.textContent = needsAttention ? "重新登录" : x.bound ? "更换绑定" : "绑定小米音箱";
   el("protectedHint").textContent = x.saved ?
     "更换或重新绑定请使用安装器提供的本机入口或可信 HTTPS。" :
     "绑定请使用安装器提供的本机入口或可信 HTTPS。";
@@ -602,7 +621,7 @@ function renderXiaomi() {
   el("xiaomiOTPLabel").textContent = x.method === "Email" ? "邮箱验证码" : "短信验证码";
   el("xiaomiSelect").hidden = x.state !== "select";
   el("xiaomiCancel").hidden = !busy;
-  el("testSpeaker").hidden = !status.protected || !x.bound || busy;
+  el("testSpeaker").hidden = !status.protected || !x.bound || x.reauthorize || busy;
   const choices = JSON.stringify(x.devices || []);
   if (choices !== xiaomiOptions) {
     const list = el("xiaomiDevice");
