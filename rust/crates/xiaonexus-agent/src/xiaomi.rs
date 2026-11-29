@@ -284,7 +284,10 @@ impl Xiaomi {
             .set("Cookie", &cookie)
             .set("User-Agent", crate::xiaomi_login::ACCOUNT_USER_AGENT)
             .call()
-            .map_err(|_| "cached Xiaomi login failed; no password fallback")?;
+            .map_err(|error| match error {
+                ureq::Error::Status(code, _) => format!("Xiaomi cached login HTTP {code}"),
+                _ => "cached Xiaomi login failed; no password fallback".into(),
+            })?;
         let data = read_bounded(response, 1 << 20)?;
         let text = std::str::from_utf8(&data)
             .map_err(|_| "invalid Xiaomi login response")?

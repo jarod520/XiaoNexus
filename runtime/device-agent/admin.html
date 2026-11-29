@@ -584,9 +584,9 @@ function renderXiaomi() {
     el("xiaomiEdit").open = false;
   }
   lastXiaomiState = x.state;
-  el("xiaomiState").textContent = x.reauthorize ? "小米授权已失效，请重新绑定音箱。" :
+  el("xiaomiState").textContent = x.reauthorize ? "小米音箱授权已失效，AI 接管已暂停。请重新绑定音箱。" :
     x.bound ? "音箱已授权，可发送试播。" :
-    x.saved ? "已有绑定，暂时无法连接。可以重新绑定音箱。" : "尚未绑定音箱。";
+    x.saved ? "已保存绑定，但暂时无法连接音箱。请检查网络，或尝试重新绑定。" : "尚未绑定音箱。";
   el("xiaomiEditTitle").textContent = x.bound ? "更换绑定" : x.saved ? "重新绑定" : "绑定小米音箱";
   el("protectedHint").textContent = x.saved ?
     "更换或重新绑定请使用安装器提供的本机入口或可信 HTTPS。" :

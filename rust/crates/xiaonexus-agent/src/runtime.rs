@@ -45,6 +45,18 @@ pub struct Speaker {
     pub did: String,
     pub refresh_at: Option<Instant>,
 }
+fn restore_requires_xiaomi_authorization(error: &str) -> bool {
+    matches!(
+        error,
+        "Xiaomi account is not configured"
+            | "verified cached passToken required"
+            | "Xiaomi speaker list HTTP 401"
+            | "Xiaomi cached login HTTP 401"
+            | "Xiaomi cached login rejected (code 70016)"
+            | "Xiaomi verification required"
+    )
+}
+
 pub struct State {
     pub xiaomi_setup: Mutex<crate::xiaomi_setup::Setup>,
     pub dir: PathBuf,
@@ -174,11 +186,24 @@ impl State {
                 did = b.DID;
                 token = state.dir.join(b.TokenDirectory).join(".mi.token");
             }
-            let Ok(mut client) = Xiaomi::load(&token, &account) else {
-                return;
+            let report_auth_failure = |error: &str| {
+                if !account.is_empty()
+                    && !did.is_empty()
+                    && restore_requires_xiaomi_authorization(error)
+                {
+                    let speaker = state.speaker.lock().unwrap();
+                    if speaker.is_none() {
+                        state.speaker_needs_auth.store(true, Ordering::Release);
+                    }
+                }
             };
-            let Ok(devices) = client.devices() else {
-                return;
+            let mut client = match Xiaomi::load(&token, &account) {
+                Ok(client) => client,
+                Err(error) => return report_auth_failure(&error),
+            };
+            let devices = match client.devices() {
+                Ok(devices) => devices,
+                Err(error) => return report_auth_failure(&error),
             };
             let serial =
                 xiaonexus_platform::run_android("getprop", &["ro.serialno"]).unwrap_or_default();
@@ -195,9 +220,10 @@ impl State {
                 .sids
                 .get("xiaomiio")
                 .is_some_and(|s| !s.ssecurity.is_empty() && !s.service_token.is_empty())
-                && client.renew_cached_sid("xiaomiio").is_err()
             {
-                return;
+                if let Err(error) = client.renew_cached_sid("xiaomiio") {
+                    return report_auth_failure(&error);
+                }
             }
             let mut speaker = state.speaker.lock().unwrap();
             if speaker.is_none() {
@@ -603,4 +629,29 @@ pub fn entry() -> Result<(), String> {
     let _ = display_worker.join();
     let _ = loopback.join();
     Ok(())
+}
+
+#[cfg(test)]
+mod restore_tests {
+    use super::restore_requires_xiaomi_authorization;
+
+    #[test]
+    fn prompts_for_rebinding_only_on_confirmed_restore_auth_failure() {
+        for error in [
+            "Xiaomi speaker list HTTP 401",
+            "Xiaomi cached login HTTP 401",
+            "verified cached passToken required",
+            "Xiaomi verification required",
+        ] {
+            assert!(restore_requires_xiaomi_authorization(error), "{error}");
+        }
+        for error in [
+            "Xiaomi speaker list HTTP 503",
+            "Xiaomi speaker list unavailable",
+            "Xiaomi cached login rejected (code 70022)",
+            "Xiaomi token save failed",
+        ] {
+            assert!(!restore_requires_xiaomi_authorization(error), "{error}");
+        }
+    }
 }
