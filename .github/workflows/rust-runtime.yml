@@ -62,8 +62,9 @@ jobs:
           path: .build
       - name: Install bindgen dependency
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libclang-dev
+          # Match the libclang version used to validate the Android ARM bindings.
+          printf '%s\n' 'libclang==18.1.1 --hash=sha256:c533091d8a3bbf7460a00cb6c1a71da93bffe148f172c7d03b1c31fbf8aa2a0b' |
+            python3 -m pip install --target "$PWD/.build/libclang" --no-deps --only-binary=:all: --require-hashes -r /dev/stdin
       - name: Package Android 8.1 ARMv7 candidates
         shell: bash
         run: |
@@ -97,6 +98,7 @@ jobs:
           builtins="$("$ndk/bin/clang" --print-resource-dir)/lib/linux/libclang_rt.builtins-arm-android.a"
           test -f "$builtins"
           (
+            export LIBCLANG_PATH="$PWD/.build/libclang/clang/native"
             export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$ndk/bin/armv7a-linux-androideabi27-clang"
             export BINDGEN_EXTRA_CLANG_ARGS_armv7_linux_androideabi="--target=armv7a-linux-androideabi27 --sysroot=$ndk/sysroot -I$kit"
             export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS="-Lnative=$kit -llog -ldl -lm -latomic -Clink-arg=$builtins"
