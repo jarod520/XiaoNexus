@@ -25,7 +25,7 @@
   var targetedMode = null; // refusal, or explicit opt-in expand
   var armedUI = false;
   var armedUIMode = 'hide';
-  var WAIT_TEXT = '请稍等……';
+  var WAIT_TEXT = '请稍候……';
   var WAIT_MS = 1500;
   var activeWait = null;
 
@@ -878,7 +878,7 @@
           if (allowGate) { gateStats.gateOwners++; note('GATE_OWNER_ACCEPTED');
             if (reservationUi && reservationText) markUi(id, reservationText, reservationUiMode);
             if (targetedDialog === id) {
-              try { send({kind:'gate_accepted', dialog_id:id, purpose:targetedMode === 'expand' ? 'expand' : 'refusal'}); }
+              try { emitHostLine(JSON.stringify({type:'send',payload:{kind:'gate_accepted',dialog_id:id,purpose:targetedMode === 'expand' ? 'expand' : 'refusal'}})); }
               catch (_) { note('HOST_EVENT_UNAVAILABLE'); }
             }
           }
