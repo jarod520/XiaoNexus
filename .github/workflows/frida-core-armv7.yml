@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   core:
-    if: github.repository == 'jarod520/XiaoNexus' && github.ref == 'refs/heads/rust-full-runtime'
+    if: github.repository == 'jarod520/XiaoNexus' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
