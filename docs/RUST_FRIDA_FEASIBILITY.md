@@ -76,4 +76,6 @@ Gum 的 `diet` 模式还会改变默认内存分配器，并要求 `b_ndebug=tru
 
 空闲 CPU 差异接近采样分辨率，无法据这三轮推断长期负载差异。原厂 launcher 的后台 CPU 波动较大，因此稳定性主要由服务进程持续在线、运行日志和重复功能回归验证。
 
+第二台切换到 V52.0.25 后重启 XiaoNexus 服务。裁剪 Core 再次加载 EFS 和语音脚本，收到 EFS 标志关闭与语音 `READY_PASS_ALL`。随后的 10 分钟息屏运行取了 11 个样本。各生产进程及 launcher 的 PID 一致，Frida 宿主 PSS 始终为 9,101 KiB，单核 CPU 平均约 0.15%。这轮观测为息屏空闲，播报和 AI 请求的负载尚无对应差分数据。 [V52.0.25 云端候选包](https://github.com/jarod520/XiaoNexus/actions/runs/46212455883)
+
 [复现实验源码与补丁](../experiments/frida-rust-binding/README.md)
