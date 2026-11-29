@@ -261,7 +261,7 @@ impl Xiaomi {
                 "https://account.xiaomi.com/pass/serviceLogin?sid={sid}&_json=true"
             ))
             .set("Cookie", &cookie)
-            .set("User-Agent", "MICO/AndroidApp/@SHIP.TO.2A2FE0D7@/2.4.40")
+            .set("User-Agent", crate::xiaomi_login::ACCOUNT_USER_AGENT)
             .call()
             .map_err(|_| "cached Xiaomi login failed; no password fallback")?;
         let data = read_bounded(response, 1 << 20)?;
@@ -309,6 +309,7 @@ impl Xiaomi {
         let response = self
             .http
             .get(url.as_str())
+            .set("User-Agent", crate::xiaomi_login::ACCOUNT_USER_AGENT)
             .call()
             .map_err(|_| "Xiaomi service token request failed")?;
         let service = response

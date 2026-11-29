@@ -344,13 +344,32 @@ fn login_failure(error: &str) -> (&str, Option<i64>) {
         "Xiaomi login rate limited (code 70022)" => "rate_limited",
         "manual verification required" => "manual_verification",
         "Xiaomi verification network request failed" => "login_network_failed",
+        "Xiaomi verification response failed"
+        | "Xiaomi verification response too large"
+        | "invalid Xiaomi response"
+        | "Xiaomi verification response is not JSON" => "account_response_failed",
+        "invalid Xiaomi verification URL"
+        | "unexpected Xiaomi verification host"
+        | "invalid verification continuation"
+        | "Xiaomi verification rejected"
+        | "Xiaomi verification method is unsupported"
+        | "Xiaomi verification continuation missing"
+        | "Xiaomi login did not resume after verification" => "verification_failed",
+        "missing Xiaomi security"
+        | "missing Xiaomi token location"
+        | "invalid Xiaomi token location"
+        | "invalid Xiaomi token host"
+        | "missing Xiaomi nonce"
+        | "missing Xiaomi identity" => "token_response_failed",
+        "Xiaomi service token request failed" => "token_request_failed",
+        "Xiaomi service token was not returned" => "token_missing",
         "Xiaomi device list unavailable" => "device_list_failed",
         "Xiaomi speaker service unavailable" => "speaker_service_failed",
         "local_identity_unavailable"
         | "local_speaker_not_found"
         | "local_identity_ambiguous"
         | "device_failed" => error,
-        "save failed" => "save_failed",
+        "save failed" | "Xiaomi token save failed" => "save_failed",
         _ => "login_failed",
     };
     (status, None)
@@ -378,6 +397,25 @@ mod tests {
             login_failure("Xiaomi verification network request failed"),
             ("login_network_failed", None)
         );
+        for (error, status) in [
+            (
+                "Xiaomi verification response is not JSON",
+                "account_response_failed",
+            ),
+            (
+                "Xiaomi login did not resume after verification",
+                "verification_failed",
+            ),
+            ("missing Xiaomi nonce", "token_response_failed"),
+            (
+                "Xiaomi service token request failed",
+                "token_request_failed",
+            ),
+            ("Xiaomi service token was not returned", "token_missing"),
+            ("Xiaomi token save failed", "save_failed"),
+        ] {
+            assert_eq!(login_failure(error), (status, None));
+        }
         assert_eq!(
             login_failure("unclassified error contains private detail"),
             ("login_failed", None)

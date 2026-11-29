@@ -8,7 +8,8 @@ use rand::{distributions::Alphanumeric, Rng};
 use serde_json::Value;
 use sha2::Digest;
 use std::{io::Read, path::Path, time::Duration};
-const UA:&str="Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 iOS/26.3.1 MiHome/11.3.203 MICO/AndroidApp/@SHIP.TO.2A2FE0D7@/2.4.40";
+pub(crate) const ACCOUNT_USER_AGENT: &str = "APP/com.xiaomi.mihome APPV/11.3.203 iosPassportSDK/4.2.50 iOS/26.3.1 MK/aVBob25lMTcsMg== DEVT/aVBob25l DEVS/aU9T BRA/QXBwbGU= L/zh_CN";
+const OTP_USER_AGENT_PREFIX: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 iOS/26.3.1 MiHome/11.3.203";
 pub fn account_url(raw: &str) -> XiaomiResult<url::Url> {
     let base = url::Url::parse("https://account.xiaomi.com/").unwrap();
     let u = base
@@ -28,14 +29,16 @@ fn account_request(
     http: &ureq::Agent,
     raw: &str,
     form: Option<&[(&str, &str)]>,
-    _cookie: &str,
+    user_agent: &str,
     decode: bool,
 ) -> XiaomiResult<(Value, url::Url)> {
     let u = account_url(raw)?;
     let response = if let Some(form) = form {
-        http.post(u.as_str()).set("User-Agent", UA).send_form(form)
+        http.post(u.as_str())
+            .set("User-Agent", user_agent)
+            .send_form(form)
     } else {
-        http.get(u.as_str()).set("User-Agent", UA).call()
+        http.get(u.as_str()).set("User-Agent", user_agent).call()
     };
     let response = match response {
         Ok(r) => r,
@@ -70,10 +73,10 @@ fn otp_request(
     http: &ureq::Agent,
     raw: &str,
     form: Option<&[(&str, &str)]>,
-    cookie: &str,
     decode: bool,
 ) -> XiaomiResult<(Value, url::Url)> {
-    let (value, url) = account_request(http, raw, form, cookie, decode)?;
+    let user_agent = format!("{OTP_USER_AGENT_PREFIX} {ACCOUNT_USER_AGENT}");
+    let (value, url) = account_request(http, raw, form, &user_agent, decode)?;
     if decode {
         let listing = account_url(raw)?.path() == "/identity/list"
             && matches!(value["flag"].as_i64(), Some(4 | 8));
@@ -87,11 +90,10 @@ fn verify_otp(
     http: &ureq::Agent,
     sid: &str,
     notification: &str,
-    cookie: &str,
     otp: &mut impl FnMut(&str) -> XiaomiResult<String>,
 ) -> XiaomiResult<Value> {
     let ntf = account_url(notification)?;
-    otp_request(http, ntf.as_str(), None, cookie, false)?;
+    otp_request(http, ntf.as_str(), None, false)?;
     let context = ntf
         .query_pairs()
         .find(|(k, _)| k == "context")
@@ -104,7 +106,7 @@ fn verify_otp(
         ("_locale", "zh_CN"),
         ("context", &context),
     ]);
-    let (methods, _) = otp_request(http, list.as_str(), None, cookie, true)?;
+    let (methods, _) = otp_request(http, list.as_str(), None, true)?;
     let flag = match methods["flag"].as_i64().unwrap_or(0) {
         0 => 4,
         n => n,
@@ -118,7 +120,6 @@ fn verify_otp(
         http,
         &format!("/identity/auth/verify{method}?_flag={flag}&_json=true"),
         None,
-        cookie,
         true,
     )?;
     if method == "Phone" {
@@ -126,7 +127,6 @@ fn verify_otp(
             http,
             "/identity/auth/sendPhoneTicket",
             Some(&[("retry", "0"), ("icode", ""), ("_json", "true")]),
-            cookie,
             true,
         )?;
     }
@@ -141,22 +141,21 @@ fn verify_otp(
             ("trust", "false"),
             ("_json", "true"),
         ]),
-        cookie,
         true,
     )?;
     let location = verified["location"]
         .as_str()
         .filter(|s| !s.is_empty())
         .ok_or("Xiaomi verification continuation missing")?;
-    let (_, final_url) = otp_request(http, location, None, cookie, false)?;
+    let (_, final_url) = otp_request(http, location, None, false)?;
     if let Some((_, confirm)) = final_url.query_pairs().find(|(k, _)| k == "confirmUrl") {
-        otp_request(http, &confirm, None, cookie, false)?;
+        otp_request(http, &confirm, None, false)?;
     }
     let (response, _) = account_request(
         http,
         &format!("/pass/serviceLogin?sid={sid}&_json=true"),
         None,
-        cookie,
+        ACCOUNT_USER_AGENT,
         true,
     )?;
     if response["code"].as_i64() != Some(0)
@@ -206,12 +205,11 @@ impl Xiaomi {
         mut otp: impl FnMut(&str) -> XiaomiResult<String>,
     ) -> XiaomiResult<()> {
         let sid = "micoapi";
-        let cookie = format!("sdkVersion=3.9; deviceId={}", self.tokens.device_id);
         let (mut response, _) = account_request(
             &self.http,
             "/pass/serviceLogin?sid=micoapi&_json=true",
             None,
-            &cookie,
+            ACCOUNT_USER_AGENT,
             true,
         )?;
         if response["code"].as_i64() == Some(70022) {
@@ -233,7 +231,7 @@ impl Xiaomi {
                 &self.http,
                 "/pass/serviceLoginAuth2",
                 Some(&form),
-                &cookie,
+                ACCOUNT_USER_AGENT,
                 true,
             )?
             .0;
@@ -260,7 +258,7 @@ impl Xiaomi {
             .as_str()
             .filter(|s| !s.is_empty())
         {
-            response = verify_otp(&self.http, sid, notification, &cookie, &mut otp)?;
+            response = verify_otp(&self.http, sid, notification, &mut otp)?;
         }
         self.finalize_login(&response, sid)
     }
@@ -268,6 +266,18 @@ impl Xiaomi {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bootstrap_cookies_are_sent_only_to_the_account_host() {
+        let client = Xiaomi::bootstrap(Path::new("unused-test-token"), "fixture").unwrap();
+        let cookies = client.http.cookie_store();
+        let account = account_url("/pass/serviceLogin").unwrap();
+        let cookies_on_account: Vec<_> = cookies.get_request_values(&account).collect();
+        assert!(cookies_on_account.contains(&("sdkVersion", "3.9")));
+        assert!(cookies_on_account.contains(&("deviceId", client.tokens.device_id.as_str())));
+        let service = url::Url::parse("https://api2.mina.mi.com/").unwrap();
+        assert_eq!(cookies.get_request_values(&service).count(), 0);
+    }
+
     #[test]
     fn verification_stays_on_account_host() {
         assert!(account_url("/identity/list").is_ok());
