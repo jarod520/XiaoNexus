@@ -23,6 +23,7 @@ tar = "0.4"
 ureq = { version = "2.12", default-features = false, features = ["json", "tls", "cookies"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-pemfile = "2"
+rcgen = "0.13"
 url = "2"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 rc4 = "0.1"

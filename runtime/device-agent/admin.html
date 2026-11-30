@@ -15,29 +15,53 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: #eef3f4; color: var(--ink); font: 16px/1.55 system-ui, sans-serif; }
-.masthead { background: #122b33; color: #fff; border-bottom: 1px solid #2a4951; }
-.masthead-inner, main { max-width: 1160px; margin: auto; padding-inline: var(--gutter); }
-.masthead-inner { display: flex; align-items: center; gap: 16px; min-height: 82px; padding-block: 16px; }
-.masthead h1 { margin: 0; font-size: clamp(1.25rem, 4vw, 1.65rem); line-height: 1.2; }
-.masthead p { margin: 2px 0 0; color: #bad5d5; font-size: .85rem; }
-.device-label { margin-left: auto; color: #d4ecea; border: 1px solid #55747a; border-radius: 6px; padding: 4px 10px; font: .8rem/1.4 ui-monospace, monospace; }
-main { padding-block: clamp(18px, 4vw, 40px) 40px; }
-#dashboard { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 20px; align-items: start; }
-#dashboard.wizard { grid-template-columns: minmax(0, 1fr); max-width: 760px; margin-inline: auto; }
-#adminNav { position: sticky; top: 12px; display: grid; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
+body { margin: 0; background: #f4f6f5; color: var(--ink); font: 16px/1.55 system-ui, sans-serif; }
+.masthead { background: #fff; border-bottom: 1px solid var(--border); }
+.masthead-inner, main { max-width: 1320px; margin: auto; padding-inline: var(--gutter); }
+.masthead-inner { display: flex; align-items: center; gap: 12px; min-height: 64px; padding-block: 8px; }
+.masthead h1 { margin: 0; font-size: 1.25rem; letter-spacing: -.02em; line-height: 1.2; }
+.device-label { margin-left: auto; color: #315960; background: #edf3f2; border-radius: 6px; padding: 4px 9px; font: .8rem/1.4 ui-monospace, monospace; }
+#logout { border-color: var(--border); background: #fff; color: var(--ink); }
+main { padding-block: 24px 40px; }
+#dashboard { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-height: min(630px, calc(100vh - 130px)); border: 1px solid var(--border); border-radius: 15px; background: #fff; }
+#dashboard.wizard { grid-template-columns: minmax(0, 1fr); max-width: 760px; min-height: 0; margin-inline: auto; }
+#adminNav { position: sticky; top: 12px; align-self: start; display: grid; gap: 4px; padding: 20px 12px; }
 #adminNav button { text-align: start; color: var(--muted); background: transparent; white-space: nowrap; }
-#adminNav button[aria-current] { color: #07584f; background: #dff0ed; }
+#adminNav button:hover { background: #f1f5f4; }
+#adminNav button[aria-current] { color: #07584f; background: #e0efeb; }
+#adminContent { min-width: 0; border-inline-start: 1px solid var(--border); }
+.wizard #adminContent { border-inline-start: 0; }
+.page-header { padding: 26px var(--page-gutter) 18px; border-bottom: 1px solid var(--border); }
+.page-header h2 { margin: 0; font-size: clamp(1.4rem, 4vw, 1.85rem); letter-spacing: -.025em; }
+.wizard .page-header { display: none; }
 #adminNav button, h2.has-icon { display: flex; align-items: center; gap: 8px; }
 .icon { width: 19px; height: 19px; flex: none; }
 h2.has-icon .icon { color: var(--accent); }
 .setup-progress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; gap: 8px; padding: 0; margin: 0; list-style: none; }
 .setup-progress li { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 8px; color: #3a5d59; font-size: .82rem; }
 .setup-progress [aria-current] { background: #fff; color: #07584f; font-weight: 700; }
-.admin-page { display: grid; gap: 14px; min-width: 0; }
-#login .login-help { margin: 14px 0 0; color: var(--muted); font-size: .9rem; }
-section { min-width: 0; padding: clamp(18px, 3vw, 26px); border: 1px solid var(--border); border-radius: 14px; background: #fff; }
-#overview { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; background: #dff0ed; border-color: #b7d8d2; }
+.admin-page { --page-gutter: clamp(20px, 4vw, 40px); display: block; min-width: 0; }
+#login .login-help { margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: #f2f7f4; color: var(--ink); font-size: .9rem; }
+.login-help p { margin: 4px 0 0; }
+.login-help code { display: block; margin-top: 8px; overflow-wrap: anywhere; user-select: all; }
+#pushDNDForm input[role=switch] { appearance: none; width: 38px; height: 22px; border-radius: 20px; background: #71827e; padding: 3px; cursor: pointer; }
+#pushDNDForm input[role=switch]::before { content: ''; display: block; width: 16px; height: 16px; border-radius: 50%; background: white; }
+#pushDNDForm input[role=switch]:checked { background: var(--accent); }
+#pushDNDForm input[role=switch]:checked::before { transform: translateX(16px); }
+section { min-width: 0; padding: 22px var(--page-gutter, 24px); }
+.admin-page > section ~ section { border-top: 1px solid var(--border); }
+#login { border: 1px solid var(--border); border-radius: 14px; background: #fff; }
+#login h2, .admin-page section h2 { font-size: 1.1rem; }
+#pushDNDForm fieldset { margin: 20px 0; padding: 0; border: 0; min-width: 0; }
+#pushDNDForm legend { width: 100%; padding: 0 0 8px; font-weight: 700; border-bottom: 1px solid var(--border); }
+#pushDNDForm .check-row { justify-content: space-between; padding-block: 9px; border-bottom: 1px solid var(--border); }
+#pushDNDForm .check-row span { display: block; }
+#pushDNDForm small { display: block; color: var(--muted); font-size: .85rem; }
+#pushDNDForm .clock-grid { max-width: 450px; }
+#pushDNDForm .form-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+#pushDNDState { padding: 0; margin: 0; background: transparent; }
+#overview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.wizard #overview { background: #eef6f3; border-radius: 14px 14px 0 0; }
 #overview p { margin: 8px 0 0; color: #335a56; }
 #overview .actions { margin: 0; }
 #overview .secondary { background: #f5fbfa; }
@@ -87,20 +111,24 @@ aside, output { color: #813e18; }
 aside { margin-bottom: 16px; }
 #notice:not(:empty) { display: block; position: sticky; bottom: 12px; z-index: 1; margin-top: 16px; padding: 10px 14px; background: #fff4e9; border: 1px solid #d0a084; border-radius: 10px; }
 @media (max-width: 760px) {
-  #dashboard { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  #adminNav { display: flex; overflow-x: auto; top: 0; z-index: 2; }
-  #adminNav button { flex: 1 0 auto; padding-inline: 8px; gap: 5px; justify-content: center; }
-  #adminNav .icon { width: 16px; height: 16px; }
+  main { padding: 0; }
+  #dashboard { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: calc(100vh - 58px); border-width: 0; border-radius: 0; }
+  #adminContent { border-inline-start: 0; }
+  #adminNav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; top: 0; z-index: 2; background: #fff; padding: 5px 6px; border-bottom: 1px solid var(--border); }
+  #adminNav button { padding: 5px 2px; gap: 3px; flex-direction: column; justify-content: center; text-align: center; font-size: clamp(.67rem, 2.8vw, .82rem); }
+  #adminNav .icon { width: 18px; height: 18px; }
+  .page-header { padding-top: 19px; padding-bottom: 13px; }
+  #login { margin-inline: auto; width: calc(100% - 32px); }
   .setup-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .masthead-inner { min-height: 68px; }
+  .masthead-inner { min-height: 58px; }
 }
 @media (max-width: 350px) {
   .clock-grid { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
-<header class="masthead"><div class="masthead-inner"><div><h1>XiaoNexus</h1><p>本机管理</p></div><span class="device-label">LX04</span></div></header>
+<header class="masthead"><div class="masthead-inner"><h1>XiaoNexus</h1><span class="device-label">LX04</span><button id="logout" hidden>退出登录</button></div></header>
 <main>
-<section id="login"><h2>登录</h2><form id="signin"><label>管理密码<input type="password" name="password" required autocomplete="current-password" aria-describedby="loginHelp"></label><button>登录</button></form><p class="login-help" id="loginHelp"><strong>首次安装</strong>　在安装电脑上打开安装器显示的本机管理地址，输入安装输出中 <code>INITIAL_PASSWORD</code> 后面的值。登录后请设置自己的管理密码。</p></section>
+<section id="login"><h2>登录</h2><form id="signin"><label>管理密码<input type="password" name="password" required autocomplete="current-password" aria-describedby="loginHelp"></label><button>登录</button></form><div class="login-help" id="loginHelp" hidden><strong>首次安装</strong><p id="initialLoginHint"></p><code id="initialLoginPassword" hidden></code></div></section>
 <div id="dashboard" hidden>
 <section id="overview">
   <div>
@@ -108,7 +136,7 @@ aside { margin-bottom: 16px; }
     <h2 id="dashboardTitle">设备概览</h2>
     <p id="routingState"></p>
   </div>
-  <div class="actions"><button id="routing">切换</button><button class="secondary" id="logout">退出登录</button></div>
+  <div class="actions"><button id="routing">切换</button></div>
   <ol id="setupProgress" class="setup-progress" aria-label="首次配置进度" hidden></ol>
 </section>
 <section id="xiaomiCard" hidden>
@@ -158,19 +186,22 @@ aside { margin-bottom: 16px; }
   </details>
 </section>
 <section id="pushDNDCard"><h2>门铃推送</h2>
-  <p>控制小爱的门铃视频和来访语音，手机与电视继续推送。定时勿扰按北京时间设置，支持跨午夜时段。</p>
+  <p class="muted">这些设置只影响本台音箱。手机和电视仍会接收门铃推送。</p>
   <form id="pushDNDForm">
-    <label class="check-row"><input id="doorbellPushEnabled" type="checkbox" checked>开启门铃推送</label>
-    <label class="check-row"><input id="pushDNDEnabled" type="checkbox">启用定时勿扰</label>
-    <label class="check-row"><input id="dndScreenOff" type="checkbox">时段内息屏</label>
-    <label class="check-row"><input id="brightenDoorbellVideo" type="checkbox">门铃视频时亮屏并提亮</label>
-    <p class="muted">息屏和停推可独立设置。允许显示的门铃视频可以临时唤醒屏幕，结束后恢复原亮度或继续息屏。</p>
-    <div class="clock-grid">
-      <label>开始时间<input id="pushDNDStart" type="time" required></label>
-      <label>结束时间<input id="pushDNDEnd" type="time" required></label>
-    </div>
-    <p id="pushDNDState" class="card-status" role="status">正在读取设置…</p>
-    <button id="savePushDND" disabled>保存门铃推送设置</button>
+    <fieldset><legend>来访提醒</legend>
+      <label class="check-row"><span>门铃推送<small>在音箱播放来访视频和语音。</small></span><input id="doorbellPushEnabled" type="checkbox" role="switch" checked></label>
+      <label class="check-row"><span>视频亮屏<small>播放来访视频时临时唤醒并提亮屏幕。</small></span><input id="brightenDoorbellVideo" type="checkbox" role="switch"></label>
+    </fieldset>
+    <fieldset><legend>勿扰与息屏</legend>
+      <label class="check-row"><span>定时勿扰<small>所选时段内暂停音箱的来访视频和语音。</small></span><input id="pushDNDEnabled" type="checkbox" role="switch"></label>
+      <label class="check-row"><span>时段内息屏<small>可独立开启，到点自动恢复。</small></span><input id="dndScreenOff" type="checkbox" role="switch"></label>
+      <div class="clock-grid">
+        <label>开始时间<input id="pushDNDStart" type="time" required></label>
+        <label>结束时间<input id="pushDNDEnd" type="time" required></label>
+      </div>
+      <p class="muted"><small>北京时间，支持跨午夜。</small></p>
+    </fieldset>
+    <div class="form-footer"><p id="pushDNDState" class="card-status" role="status">正在读取设置…</p><button id="savePushDND" disabled>保存设置</button></div>
   </form>
 </section>
 <section id="systemUpdateCard"><h2>系统升级</h2>
@@ -323,6 +354,7 @@ const nav = document.createElement('nav');
 nav.id = 'adminNav';
 nav.setAttribute('aria-label', '管理页面');
 const content = document.createElement('div');
+content.id = 'adminContent';
 dashboard.prepend(nav, content);
 const pages = new Map([
   ['home', '概览', ['overview', 'eventCard']],
@@ -337,7 +369,15 @@ const pages = new Map([
   panel.hidden = true;
   panel.setAttribute('role', 'region');
   panel.setAttribute('aria-label', label);
-  panel.append(...cards.map(el));
+  const heading = document.createElement('header');
+  heading.className = 'page-header';
+  const title = document.createElement('h2');
+  title.id = panel.id + '-title';
+  title.textContent = label;
+  heading.append(title);
+  panel.removeAttribute('aria-label');
+  panel.setAttribute('aria-labelledby', title.id);
+  panel.append(heading, ...cards.map(el));
   const button = document.createElement('button');
   button.type = 'button';
   button.append(icon(id), label);
@@ -379,11 +419,29 @@ async function api(path, payload) {
   }
   if (response.status !== 204) return response.json();
 }
+function clearInitialLoginHint() {
+  el('loginHelp').hidden = true;
+  el('initialLoginPassword').textContent = '';
+  el('initialLoginPassword').hidden = true;
+}
+async function showInitialLoginHint(session) {
+  const setup = await api('first-login');
+  if (session !== viewSession || el('login').hidden || !setup.initial) return;
+  el('loginHelp').hidden = false;
+  el('initialLoginHint').textContent = setup.password
+    ? '使用下方初始密码登录，然后设置自己的管理密码。'
+    : '请在安装电脑上打开安装器给出的本机设置地址，查看初始密码。';
+  el('initialLoginPassword').textContent = setup.password || '';
+  el('initialLoginPassword').hidden = !setup.password;
+}
 function signedOut() {
   el('login').hidden = false;
   el('dashboard').hidden = true;
+  el('logout').hidden = true;
   selectedPage = undefined;
   viewSession++;
+  clearInitialLoginHint();
+  showInitialLoginHint(viewSession).catch(() => {});
   loadedSettings.clear();
   loadingSettings.clear();
   el('modelKey').value = '';
@@ -431,7 +489,9 @@ function renderModel(model) {
 async function refresh(loadModel = false) {
   status = await api('status');
   el('login').hidden = true;
+  clearInitialLoginHint();
   el('dashboard').hidden = false;
+  el('logout').hidden = false;
   el('initial').hidden = !status.initial;
   if (status.initial) el('passwordPanel').open = true;
   el('currentPasswordRow').hidden = status.initial;
@@ -662,7 +722,7 @@ function renderSetup() {
   const bound = status.xiaomi.bound && !status.xiaomi.reauthorize;
   const configured = bound && status.model.keySet;
   const firstRun = status.initial || status.setup;
-  el("dashboardTitle").textContent = firstRun ? "首次配置" : "设备概览";
+  el("dashboardTitle").textContent = firstRun ? "首次配置" : "设备状态";
   el("setupStep").hidden = !firstRun;
   const needsModelTest = !status.model.keySet || (status.setup && !status.modelTested);
   const activeStep = status.initial ? 0 : !bound ? 1 : needsModelTest ? 2 : 3;
@@ -688,7 +748,7 @@ function renderSetup() {
   const wasFirstRun = dashboard.classList.contains('wizard');
   const overview = el('overview');
   const overviewPanel = pages.get(firstRun ? setupPage : 'home').panel;
-  if (overview.parentElement !== overviewPanel) overviewPanel.prepend(overview);
+  if (overview.parentElement !== overviewPanel) overviewPanel.firstElementChild.after(overview);
   dashboard.classList.toggle('wizard', firstRun);
   nav.hidden = firstRun;
   if (firstRun || wasFirstRun || !selectedPage) showPage(firstRun ? setupPage : 'home');

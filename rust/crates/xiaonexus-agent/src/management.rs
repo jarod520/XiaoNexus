@@ -36,6 +36,25 @@ pub fn handle(state: &Arc<State>, r: &Request) -> Response {
         return Response::text(403, "invalid origin or content type");
     }
     let mut a = state.admin.lock().unwrap();
+    if r.method == "GET" && r.path == "/admin/first-login" {
+        if !a.credential.initial {
+            return Response::json(json!({"initial":false}));
+        }
+        // ADB forwards the installer URL to the device's loopback listener.
+        // Require a loopback Host as well as loopback sockets to reject rebinding.
+        let loopback = r.tls
+            && r.local.ip().is_loopback()
+            && r.peer.ip().is_loopback()
+            && r.header("host")
+                .parse::<std::net::SocketAddr>()
+                .is_ok_and(|host| host.ip().is_loopback());
+        if loopback {
+            let password = fs::read_to_string(state.dir.join("initial-password"))
+                .unwrap_or_else(|_| admin::DEFAULT_PASSWORD.into());
+            return Response::json(json!({"initial":true,"password":password.trim()}));
+        }
+        return Response::json(json!({"initial":true}));
+    }
     if r.method == "POST" && r.path == "/admin/login" {
         let previous = a.session.clone();
         let response = a.login(r, &state.dir);

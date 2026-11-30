@@ -387,7 +387,6 @@ fn install(options: &BTreeMap<String, String>) -> Result<(), String> {
         let _ = fs::remove_file(file);
         pushed?;
         adb.shell(&format!("chmod 600 {stage}/initial-password && cat {stage}/initial-password > /data/adb/xiaonexus/initial-password && chmod 600 /data/adb/xiaonexus/initial-password && rm {stage}/initial-password"))?;
-        println!("INITIAL_PASSWORD={password}");
     }
     let slot = format!("/data/adb/xiaonexus/updates/{version}");
     adb.shell(&format!("mkdir -p /data/adb/xiaonexus/bin /data/adb/xiaonexus/frida /data/adb/xiaonexus/resident /data/adb/xiaonexus/updates; if [ -d {slot} ]; then mv {slot} /data/adb/xiaonexus/updates/.before-install-{id}; fi; mkdir -p {slot}/bin {slot}/frida"))?;
@@ -423,10 +422,10 @@ fn install(options: &BTreeMap<String, String>) -> Result<(), String> {
     ))?;
     adb.shell("rm -f /data/adb/xiaonexus/frida/frida-inject /data/adb/xiaonexus/disabled; /data/adb/xiaonexus/bin/xiaonexus-resident --start-resident")?;
     adb.shell(&format!("rm -rf {stage} {protected_stage}"))?;
-    adb.run(&["forward", "tcp:28865", "tcp:18765"])?;
-    println!("INSTALLED {version}; local setup: http://127.0.0.1:28865/; backup: {backup}");
+    adb.run(&["forward", "tcp:28865", "tcp:18766"])?;
+    println!("INSTALLED {version}; local setup: https://127.0.0.1:28865/; backup: {backup}");
     if fresh {
-        println!("For first sign-in, open the local setup address and enter the INITIAL_PASSWORD printed above.");
+        println!("For first sign-in, open the local setup address to see the initial password.");
     }
     Ok(())
 }

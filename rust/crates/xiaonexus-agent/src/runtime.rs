@@ -483,6 +483,53 @@ pub fn same_lan(r: &Request) -> bool {
     }
     if_addrs::get_if_addrs().is_ok_and(|ifs|ifs.iter().any(|i|matches!(i.addr,if_addrs::IfAddr::V4(ref a)if a.ip==local&&(u32::from(a.netmask)&u32::from(local))==(u32::from(a.netmask)&u32::from(peer)))))
 }
+fn load_tls(cert: &[u8], key: &[u8]) -> Result<Arc<rustls::ServerConfig>, &'static str> {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let certs = rustls_pemfile::certs(&mut &*cert)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| "certificate invalid")?;
+    let key = rustls_pemfile::private_key(&mut &*key)
+        .map_err(|_| "private key invalid")?
+        .ok_or("private key absent")?;
+    rustls::ServerConfig::builder()
+        .with_no_client_auth()
+        .with_single_cert(certs, key)
+        .map(Arc::new)
+        .map_err(|_| "TLS configuration invalid")
+}
+
+fn setup_tls(dir: &Path) -> Result<Arc<rustls::ServerConfig>, &'static str> {
+    let path = dir.join("admin-setup-tls.pem");
+    let bundle =
+        match fs::read(&path) {
+            Ok(bundle) => bundle,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                let mut names = vec!["127.0.0.1".to_owned(), "localhost".to_owned()];
+                if let Ok(interfaces) = if_addrs::get_if_addrs() {
+                    names.extend(interfaces.into_iter().filter_map(
+                        |interface| match interface.ip() {
+                            std::net::IpAddr::V4(ip)
+                                if !ip.is_loopback() && !ip.is_unspecified() =>
+                            {
+                                Some(ip.to_string())
+                            }
+                            _ => None,
+                        },
+                    ));
+                }
+                let cert = rcgen::generate_simple_self_signed(names)
+                    .map_err(|_| "self-signed certificate generation failed")?;
+                let bundle =
+                    format!("{}{}", cert.cert.pem(), cert.key_pair.serialize_pem()).into_bytes();
+                xiaonexus_platform::atomic_write(&path, &bundle, 0o600)
+                    .map_err(|_| "self-signed certificate save failed")?;
+                bundle
+            }
+            Err(_) => return Err("certificate unavailable"),
+        };
+    load_tls(&bundle, &bundle)
+}
+
 pub fn entry() -> Result<(), String> {
     let mut config = PathBuf::from("/data/adb/xiaonexus/config.json");
     let mut token = PathBuf::from("/data/adb/xiaonexus/control.token");
@@ -518,37 +565,30 @@ pub fn entry() -> Result<(), String> {
             .map_err(|_| "loopback listen failed")?;
     let tls_path = state.dir.join("admin-tls.crt");
     let key_path = state.dir.join("admin-tls.key");
-    let mut tls = None;
-    let mut lan_allowed = true;
-    if tls_path.exists() || key_path.exists() {
-        let load = (|| -> Result<Arc<rustls::ServerConfig>, String> {
-            let _ = rustls::crypto::ring::default_provider().install_default();
-            let certs = rustls_pemfile::certs(&mut std::io::BufReader::new(
-                fs::File::open(tls_path).map_err(|_| "certificate unavailable")?,
-            ))
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|_| "certificate invalid")?;
-            let key = rustls_pemfile::private_key(&mut std::io::BufReader::new(
-                fs::File::open(key_path).map_err(|_| "private key unavailable")?,
-            ))
-            .map_err(|_| "private key invalid")?
-            .ok_or("private key absent")?;
-            Ok(Arc::new(
-                rustls::ServerConfig::builder()
-                    .with_no_client_auth()
-                    .with_single_cert(certs, key)
-                    .map_err(|_| "TLS configuration invalid")?,
-            ))
-        })();
-        match load {
-            Ok(config) => tls = Some(config),
-            Err(_) => {
-                lan_allowed = false;
-                eprintln!("LAN HTTPS certificate unavailable");
-            }
+    let setup_tls = setup_tls(&state.dir);
+    if let Ok(tls) = &setup_tls {
+        if crate::http::listen(
+            "127.0.0.1:18766",
+            handler.clone(),
+            Some(tls.clone()),
+            state.stop.clone(),
+        )
+        .is_err()
+        {
+            eprintln!("Local HTTPS setup listener unavailable");
         }
+    } else {
+        eprintln!("Local HTTPS setup certificate unavailable");
     }
-    if lan_allowed {
+    let lan_tls = if tls_path.exists() || key_path.exists() {
+        fs::read(tls_path)
+            .and_then(|cert| fs::read(key_path).map(|key| (cert, key)))
+            .map_err(|_| "LAN certificate files unavailable")
+            .and_then(|(cert, key)| load_tls(&cert, &key))
+    } else {
+        setup_tls
+    };
+    if let Ok(tls) = lan_tls {
         let lan_handler = {
             let state = state.clone();
             Arc::new(move |r: Request| {
@@ -561,11 +601,10 @@ pub fn entry() -> Result<(), String> {
                 state.handle(r)
             }) as crate::http::Handler
         };
-        let https = tls.is_some();
-        if crate::http::listen("0.0.0.0:8765", lan_handler, tls, state.stop.clone()).is_err() {
+        if crate::http::listen("0.0.0.0:8765", lan_handler, Some(tls), state.stop.clone()).is_err() {
             eprintln!("LAN management listener unavailable");
         }
-        if https {
+        {
             let redirect = Arc::new(move |r: Request| {
                 if !same_lan(&r)
                     || !(r.header("host") == r.local.ip().to_string()
