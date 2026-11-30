@@ -44,6 +44,8 @@ struct BrightnessLease {
 
 pub(crate) struct Display {
     journal: PathBuf,
+    sleep_journal: PathBuf,
+    scheduled_sleep: bool,
     boot: String,
     lease: Option<BrightnessLease>,
     last: Target,
@@ -58,7 +60,12 @@ impl Display {
             .ok()
             .and_then(|bytes| serde_json::from_slice::<BrightnessLease>(&bytes).ok())
             .filter(|item| !boot.is_empty() && item.boot == boot);
+        let sleep_journal = base.join("run/scheduled-screen-off");
+        let scheduled_sleep =
+            !boot.is_empty() && fs::read_to_string(&sleep_journal).is_ok_and(|value| value == boot);
         let mut display = Self {
+            sleep_journal,
+            scheduled_sleep,
             journal,
             boot,
             lease,
@@ -70,7 +77,7 @@ impl Display {
     }
 
     pub(crate) fn update(&mut self, want: Target) -> io::Result<()> {
-        if want == Target::Normal && self.lease.is_none() {
+        if want == Target::Normal && self.lease.is_none() && !self.scheduled_sleep {
             self.last = want;
             return Ok(());
         }
@@ -81,10 +88,33 @@ impl Display {
         self.next = now + Duration::from_secs(1);
         self.last = want;
         match self.last {
-            Target::Normal => self.release(),
+            Target::Normal => {
+                self.release()?;
+                if self.scheduled_sleep {
+                    if Self::brightness()? == 0 {
+                        Self::key("224")?;
+                        return Ok(());
+                    }
+                    match fs::remove_file(&self.sleep_journal) {
+                        Ok(()) => {}
+                        Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+                        Err(err) => return Err(err),
+                    }
+                    self.scheduled_sleep = false;
+                }
+                Ok(())
+            }
             Target::ScreenOff => {
                 self.release()?;
                 if Self::brightness()? > 0 {
+                    if !self.scheduled_sleep && !self.boot.is_empty() {
+                        xiaonexus_platform::atomic_write(
+                            &self.sleep_journal,
+                            self.boot.as_bytes(),
+                            0o600,
+                        )?;
+                        self.scheduled_sleep = true;
+                    }
                     Self::key("223")?;
                 }
                 Ok(())

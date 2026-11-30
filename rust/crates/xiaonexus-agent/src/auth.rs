@@ -1,7 +1,7 @@
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
-use std::{io, path::Path};
+use std::{io, num::NonZeroU32, path::Path};
 use subtle::ConstantTimeEq;
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Credential {
@@ -31,7 +31,13 @@ pub fn random_hex() -> io::Result<String> {
 }
 pub fn password_hash(password: &str, salt: &[u8]) -> [u8; 32] {
     let mut out = [0; 32];
-    pbkdf2::pbkdf2_hmac::<sha2::Sha256>(password.as_bytes(), salt, 600000, &mut out);
+    ring::pbkdf2::derive(
+        ring::pbkdf2::PBKDF2_HMAC_SHA256,
+        NonZeroU32::new(600_000).unwrap(),
+        salt,
+        password.as_bytes(),
+        &mut out,
+    );
     out
 }
 impl Credential {
@@ -98,6 +104,14 @@ pub fn constant_equal(a: &str, b: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn password_hash_matches_existing_credentials() {
+        let hash = password_hash("XiaoNexus test fixture", b"0123456789abcdef");
+        assert_eq!(
+            crate::update::hex(&hash),
+            "8490c7d355730e0f6436740b8ad88cf6f19abb69b859358e3e8735548e04b484"
+        );
+    }
     #[test]
     fn credential_json_is_compatible_with_go_byte_slices() {
         let c = Credential {

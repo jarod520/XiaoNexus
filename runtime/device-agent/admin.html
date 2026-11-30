@@ -23,7 +23,19 @@ body { margin: 0; background: #eef3f4; color: var(--ink); font: 16px/1.55 system
 .masthead p { margin: 2px 0 0; color: #bad5d5; font-size: .85rem; }
 .device-label { margin-left: auto; color: #d4ecea; border: 1px solid #55747a; border-radius: 6px; padding: 4px 10px; font: .8rem/1.4 ui-monospace, monospace; }
 main { padding-block: clamp(18px, 4vw, 40px) 40px; }
-#dashboard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+#dashboard { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 20px; align-items: start; }
+#dashboard.wizard { grid-template-columns: minmax(0, 1fr); max-width: 760px; margin-inline: auto; }
+#adminNav { position: sticky; top: 12px; display: grid; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
+#adminNav button { text-align: start; color: var(--muted); background: transparent; white-space: nowrap; }
+#adminNav button[aria-current] { color: #07584f; background: #dff0ed; }
+#adminNav button, h2.has-icon { display: flex; align-items: center; gap: 8px; }
+.icon { width: 19px; height: 19px; flex: none; }
+h2.has-icon .icon { color: var(--accent); }
+.setup-progress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.setup-progress li { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 8px; color: #3a5d59; font-size: .82rem; }
+.setup-progress [aria-current] { background: #fff; color: #07584f; font-weight: 700; }
+.admin-page { display: grid; gap: 14px; min-width: 0; }
+#login .login-help { margin: 14px 0 0; color: var(--muted); font-size: .9rem; }
 section { min-width: 0; padding: clamp(18px, 3vw, 26px); border: 1px solid var(--border); border-radius: 14px; background: #fff; }
 #overview { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; background: #dff0ed; border-color: #b7d8d2; }
 #overview p { margin: 8px 0 0; color: #335a56; }
@@ -76,6 +88,10 @@ aside { margin-bottom: 16px; }
 #notice:not(:empty) { display: block; position: sticky; bottom: 12px; z-index: 1; margin-top: 16px; padding: 10px 14px; background: #fff4e9; border: 1px solid #d0a084; border-radius: 10px; }
 @media (max-width: 760px) {
   #dashboard { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #adminNav { display: flex; overflow-x: auto; top: 0; z-index: 2; }
+  #adminNav button { flex: 1 0 auto; padding-inline: 8px; gap: 5px; justify-content: center; }
+  #adminNav .icon { width: 16px; height: 16px; }
+  .setup-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .masthead-inner { min-height: 68px; }
 }
 @media (max-width: 350px) {
@@ -84,7 +100,7 @@ aside { margin-bottom: 16px; }
 </style>
 <header class="masthead"><div class="masthead-inner"><div><h1>XiaoNexus</h1><p>本机管理</p></div><span class="device-label">LX04</span></div></header>
 <main>
-<section id="login"><h2>登录</h2><form id="signin"><label>管理密码<input type="password" name="password" required autocomplete="current-password"></label><button>登录</button></form></section>
+<section id="login"><h2>登录</h2><form id="signin"><label>管理密码<input type="password" name="password" required autocomplete="current-password" aria-describedby="loginHelp"></label><button>登录</button></form><p class="login-help" id="loginHelp"><strong>首次安装</strong>　在安装电脑上打开安装器显示的本机管理地址，输入安装输出中 <code>INITIAL_PASSWORD</code> 后面的值。登录后请设置自己的管理密码。</p></section>
 <div id="dashboard" hidden>
 <section id="overview">
   <div>
@@ -93,6 +109,7 @@ aside { margin-bottom: 16px; }
     <p id="routingState"></p>
   </div>
   <div class="actions"><button id="routing">切换</button><button class="secondary" id="logout">退出登录</button></div>
+  <ol id="setupProgress" class="setup-progress" aria-label="首次配置进度" hidden></ol>
 </section>
 <section id="xiaomiCard" hidden>
   <h2>小米账号与音箱</h2>
@@ -250,7 +267,99 @@ aside { margin-bottom: 16px; }
 <script>
 const el = id => document.getElementById(id);
 let status;
-let pushDNDLoaded = false;
+const iconPaths = {
+  home: 'M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6',
+  voice: 'M4 5h16v11H9l-5 4V5M8 9h8M8 12h5',
+  speaker: 'M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 010 6M19 6a8 8 0 010 12',
+  doorbell: 'M18 8a6 6 0 00-12 0v5l-2 4h16l-2-4V8M10 21h4',
+  system: 'M4 5h16v11H4zM8 20h8M12 16v4',
+  security: 'M6 10h12v10H6zM9 10V7a3 3 0 116 0v3M12 14v2',
+  model: 'M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5M8 10h8M8 14h8',
+  update: 'M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5',
+  history: 'M3 12a9 9 0 119 9M3 7v5h5m4-5v5l3 2',
+  check: 'm5 12 4 4L19 6'
+};
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.75');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', iconPaths[name]);
+  svg.append(path);
+  return svg;
+}
+for (const [section, name] of Object.entries({login:'security', overview:'home', xiaomiCard:'speaker', modelCard:'model', rulesCard:'voice', pushDNDCard:'doorbell', systemUpdateCard:'system', updateCard:'update', passwordCard:'security', eventCard:'history'})) {
+  const heading = el(section).querySelector('h2');
+  const text = document.createElement('span');
+  text.textContent = heading.textContent;
+  if (heading.id) {
+    text.id = heading.id;
+    heading.removeAttribute('id');
+  }
+  heading.classList.add('has-icon');
+  heading.replaceChildren(icon(name), text);
+}
+const setupStages = [['security', '管理密码'], ['speaker', '绑定音箱'], ['model', '模型连接'], ['check', '试播与启用']];
+const progress = el('setupProgress');
+function renderProgress(active, visible) {
+  progress.hidden = !visible;
+  if (!visible) return;
+  progress.replaceChildren(...setupStages.map(([name, label], index) => {
+    const item = document.createElement('li');
+    item.append(icon(index < active ? 'check' : name), label);
+    if (index === active) item.setAttribute('aria-current', 'step');
+    return item;
+  }));
+}
+const dashboard = el('dashboard');
+const nav = document.createElement('nav');
+nav.id = 'adminNav';
+nav.setAttribute('aria-label', '管理页面');
+const content = document.createElement('div');
+dashboard.prepend(nav, content);
+const pages = new Map([
+  ['home', '概览', ['overview', 'eventCard']],
+  ['voice', '语音与话术', ['xiaomiCard', 'modelCard', 'rulesCard']],
+  ['doorbell', '门铃', ['pushDNDCard']],
+  ['system', '系统', ['systemUpdateCard', 'updateCard']],
+  ['security', '安全', ['passwordCard']]
+].map(([id, label, cards]) => {
+  const panel = document.createElement('div');
+  panel.id = 'page-' + id;
+  panel.className = 'admin-page';
+  panel.hidden = true;
+  panel.setAttribute('role', 'region');
+  panel.setAttribute('aria-label', label);
+  panel.append(...cards.map(el));
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.append(icon(id), label);
+  button.setAttribute('aria-controls', panel.id);
+  button.onclick = () => showPage(id);
+  content.append(panel);
+  nav.append(button);
+  return [id, {panel, button}];
+}));
+let selectedPage;
+let viewSession = 0;
+const loadedSettings = new Set();
+const loadingSettings = new Set();
+function showPage(id) {
+  selectedPage = id;
+  for (const [key, {panel, button}] of pages) {
+    panel.hidden = key !== id;
+    if (panel.hidden) button.removeAttribute('aria-current');
+    else button.setAttribute('aria-current', 'page');
+  }
+  if (id === 'doorbell' || id === 'system') loadSettings(id);
+}
 let xiaomiTimer;
 let xiaomiOptions = "";
 let lastXiaomiState;
@@ -273,6 +382,10 @@ async function api(path, payload) {
 function signedOut() {
   el('login').hidden = false;
   el('dashboard').hidden = true;
+  selectedPage = undefined;
+  viewSession++;
+  loadedSettings.clear();
+  loadingSettings.clear();
   el('modelKey').value = '';
   el('xiaomiPassword').value = '';
   el('xiaomiCode').value = '';
@@ -317,7 +430,6 @@ function renderModel(model) {
 }
 async function refresh(loadModel = false) {
   status = await api('status');
-  if (pushDNDLoaded) el('savePushDND').disabled = status.initial;
   el('login').hidden = true;
   el('dashboard').hidden = false;
   el('initial').hidden = !status.initial;
@@ -331,34 +443,41 @@ async function refresh(loadModel = false) {
 
   el("installedVersion").textContent = status.version ? "当前版本 " + status.version : "";
   renderUpdate(status.update);
-  if (!pushDNDLoaded) {
-    try {
-      const dnd = await api('device/push-dnd');
-      el('doorbellPushEnabled').checked = dnd.push_enabled !== false;
-      el('pushDNDEnabled').checked = dnd.enabled;
-      el('dndScreenOff').checked = dnd.screen_off === true;
-      el('brightenDoorbellVideo').checked = dnd.brighten_video === true;
-      el('pushDNDStart').value = dnd.start;
-      el('pushDNDEnd').value = dnd.end;
-      el('pushDNDState').textContent = pushDNDMessage(dnd);
-      el('savePushDND').disabled = status.initial;
-      pushDNDLoaded = true;
-    } catch (error) {
-      el('pushDNDState').textContent = error.message;
-    }
-  }
-  try {
-    const systemUpdate = await api('device/system-update');
-    el('blockSystemUpdate').checked = systemUpdate.blocked;
-    el('systemUpdateState').textContent = systemUpdate.blocked ? '已屏蔽系统升级' : '允许系统升级';
-    el('saveSystemUpdate').disabled = status.initial;
-  } catch (error) {
-    el('systemUpdateState').textContent = error.message;
-    el('saveSystemUpdate').disabled = true;
-  }
   const labels = {push_dnd_saved:"已保存视频推送勿扰时段",system_update_blocked:"已屏蔽系统升级",system_update_allowed:"已允许系统升级",answer_accepted:"已接管一轮请求",answer_failed:"模型请求失败",tts_rejected:"原厂 TTS 拒绝播报",tts_accepted:"原厂 TTS 已接收播报",doorbell_blocked:"门铃优先或门铃状态暂不可用",update_available:"发现已签名版本",update_staged:"更新包已校验并暂存",update_pending:"已安排空闲时升级",update_unavailable:"更新不可用",update_insufficient_space:"升级空间不足",device_reboot_requested:"已请求重启 LX04",device_reboot_failed:"重启请求执行失败",old_updates_removed:"已清理旧版本",model_saved:"已保存 DeepSeek API 设置",rules_saved:"已保存话术",login:'管理登录',password_changed:'已更改管理密码',routing_enabled:'已启用 AI 接管',routing_disabled:'已停止 AI 接管'};
   el('events').textContent = (status.events || []).slice().reverse().map(event =>
     new Date(event.time).toLocaleString() + '  ' + labels[event.event]).join('\n') || '暂无管理事件';
+}
+async function loadSettings(id) {
+  if (loadedSettings.has(id) || loadingSettings.has(id)) return;
+  const session = viewSession;
+  const doorbell = id === 'doorbell';
+  const save = el(doorbell ? 'savePushDND' : 'saveSystemUpdate');
+  const message = el(doorbell ? 'pushDNDState' : 'systemUpdateState');
+  save.disabled = true;
+  message.textContent = '正在读取设置…';
+  loadingSettings.add(id);
+  try {
+    const value = await api(doorbell ? 'device/push-dnd' : 'device/system-update');
+    if (session !== viewSession) return;
+    if (doorbell) {
+      el('doorbellPushEnabled').checked = value.push_enabled !== false;
+      el('pushDNDEnabled').checked = value.enabled;
+      el('dndScreenOff').checked = value.screen_off === true;
+      el('brightenDoorbellVideo').checked = value.brighten_video === true;
+      el('pushDNDStart').value = value.start;
+      el('pushDNDEnd').value = value.end;
+      message.textContent = pushDNDMessage(value);
+    } else {
+      el('blockSystemUpdate').checked = value.blocked;
+      message.textContent = value.blocked ? '已屏蔽系统升级' : '允许系统升级';
+    }
+    loadedSettings.add(id);
+    save.disabled = status.initial;
+  } catch (error) {
+    if (session === viewSession) message.textContent = error.message;
+  } finally {
+    if (session === viewSession) loadingSettings.delete(id);
+  }
 }
 function pushDNDMessage(dnd) {
   return dnd.push_enabled === false ? '门铃推送已关闭，视频和来访语音均不播放' : !dnd.enabled ? '门铃推送已开启，定时勿扰已关闭' : dnd.active ? '当前处于勿扰时段，视频和来访语音均不播放' : '门铃推送已开启，等待设定的勿扰时段';
@@ -416,9 +535,15 @@ function action(control, handler) {
 el('signin').onsubmit = action(el('signin').querySelector('button'), async () => {
   const form = el('signin');
   const body = Object.fromEntries(new FormData(form));
-  form.reset();
-  await api('login', body);
-  await refresh();
+  const button = form.querySelector('button');
+  button.textContent = '正在验证…';
+  try {
+    await api('login', body);
+    form.reset();
+    await refresh();
+  } finally {
+    button.textContent = '登录';
+  }
 });
 const currentPassword = el('currentPassword');
 const newPassword = el('newPassword');
@@ -534,34 +659,39 @@ el("testRules").onclick = action(el("testRules"), async () => {
   el("notice").textContent = result.matched ? "匹配当前编辑的一条漏拦截话术。" : "未匹配当前编辑的漏拦截话术。";
 });
 function renderSetup() {
-  const bound = status.xiaomi.bound;
+  const bound = status.xiaomi.bound && !status.xiaomi.reauthorize;
   const configured = bound && status.model.keySet;
   const firstRun = status.initial || status.setup;
   el("dashboardTitle").textContent = firstRun ? "首次配置" : "设备概览";
   el("setupStep").hidden = !firstRun;
+  const needsModelTest = !status.model.keySet || (status.setup && !status.modelTested);
+  const activeStep = status.initial ? 0 : !bound ? 1 : needsModelTest ? 2 : 3;
+  renderProgress(activeStep, firstRun);
   el("setupStep").textContent = status.initial ? "第 1 步 · 设置管理密码" :
     !bound ? "第 2 步 · 授权小米并选择音箱" :
-    (!status.model.keySet || (status.setup && !status.modelTested)) ? "第 3 步 · 配置 DeepSeek" : "第 4 步 · 试播并启用";
-  el("routing").hidden = status.initial || !configured;
+    needsModelTest ? "第 3 步 · 配置 DeepSeek" : "第 4 步 · 试播并启用";
+  el("routing").hidden = !configured || (firstRun && activeStep !== 3);
   el("routing").disabled = status.initial || !configured || (status.setup && (!status.modelTested || !status.speakerTested));
   el("routing").textContent = status.enabled ? "停止 AI 接管" : "启用 AI 接管";
   el("routingState").textContent = status.initial ? "请先更改初始管理密码。" :
     !configured ? "完成音箱和模型连接后可启用 AI 接管。" :
-    status.setup ? (!status.modelTested ? "请写入模型配置并测试连接。" :
+    status.setup ? (!status.modelTested ? (status.model.keySet ? "请测试已保存的模型连接。" : "请保存模型配置，再测试连接。") :
       !status.speakerTested ? "请点击试播并确认听到声音。" : "验证已完成，可以启用 AI 接管。") :
     status.enabled ? "小米音箱和模型已配置，AI 接管已启用。" : "小米音箱和模型已配置，AI 接管已停止。";
-  el("xiaomiCard").hidden = status.initial;
-  el("modelCard").hidden = status.initial || (status.setup && !bound);
+  el("xiaomiCard").hidden = firstRun && activeStep !== 1 && activeStep !== 3;
+  el("modelCard").hidden = firstRun && activeStep !== 2;
   el("rulesCard").hidden = firstRun;
   el("updateCard").hidden = firstRun;
   el("eventCard").hidden = firstRun;
   el("passwordCard").hidden = !status.initial && firstRun;
-  const password = el("passwordCard");
-  if (status.initial && el("overview").nextElementSibling !== password) {
-    el("overview").after(password);
-  } else if (!status.initial && password.nextElementSibling !== el("eventCard")) {
-    el("eventCard").before(password);
-  }
+  const setupPage = status.initial ? 'security' : 'voice';
+  const wasFirstRun = dashboard.classList.contains('wizard');
+  const overview = el('overview');
+  const overviewPanel = pages.get(firstRun ? setupPage : 'home').panel;
+  if (overview.parentElement !== overviewPanel) overviewPanel.prepend(overview);
+  dashboard.classList.toggle('wizard', firstRun);
+  nav.hidden = firstRun;
+  if (firstRun || wasFirstRun || !selectedPage) showPage(firstRun ? setupPage : 'home');
   if (bound && (!status.model.keySet || (status.setup && !status.modelTested))) el("modelEdit").open = true;
 }
 function renderXiaomi() {

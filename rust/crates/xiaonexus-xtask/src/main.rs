@@ -425,6 +425,9 @@ fn install(options: &BTreeMap<String, String>) -> Result<(), String> {
     adb.shell(&format!("rm -rf {stage} {protected_stage}"))?;
     adb.run(&["forward", "tcp:28865", "tcp:18765"])?;
     println!("INSTALLED {version}; local setup: http://127.0.0.1:28865/; backup: {backup}");
+    if fresh {
+        println!("For first sign-in, open the local setup address and enter the INITIAL_PASSWORD printed above.");
+    }
     Ok(())
 }
 fn entry() -> Result<(), String> {
