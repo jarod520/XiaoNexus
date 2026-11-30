@@ -601,7 +601,8 @@ pub fn entry() -> Result<(), String> {
                 state.handle(r)
             }) as crate::http::Handler
         };
-        if crate::http::listen("0.0.0.0:8765", lan_handler, Some(tls), state.stop.clone()).is_err() {
+        if crate::http::listen("0.0.0.0:8765", lan_handler, Some(tls), state.stop.clone()).is_err()
+        {
             eprintln!("LAN management listener unavailable");
         }
         {
