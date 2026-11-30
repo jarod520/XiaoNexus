@@ -28,13 +28,13 @@ case "$mode" in
     [ "$(printf %s "$expected" | wc -c)" -eq 64 ] || exit 7
     actual=$(sha256sum "$archive" 2>/dev/null | cut -d' ' -f1)
     [ "$actual" = "$expected" ] || { echo BACKUP_SHA_MISMATCH; exit 8; }
-    [ -f "$new/resident/resident.sh" ] &&
+    [ -f "$new/bin/xiaonexus-resident" ] &&
     [ -f /data/adb/service.d/xiaonexus.sh ] &&
     [ ! -e "$new/disabled" ] || { echo NEW_SERVICE_NOT_ACTIVE; exit 9; }
     [ -f "$old/disabled" ] || { echo LEGACY_NOT_DISABLED; exit 10; }
     pidof xiaonexus-agent >/dev/null 2>&1 &&
     pidof xiaonexus-supervisor >/dev/null 2>&1 &&
-    pidof frida-inject >/dev/null 2>&1 ||
+    pidof xiaonexus-frida >/dev/null 2>&1 ||
       { echo NEW_RUNTIME_NOT_RUNNING; exit 11; }
     if pidof lx04-agent >/dev/null 2>&1; then
       echo LEGACY_AGENT_STILL_RUNNING

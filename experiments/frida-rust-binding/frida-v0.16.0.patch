@@ -49,3 +49,19 @@
          }
  
          Ok(())
+--- a/frida/src/device.rs
++++ b/frida/src/device.rs
+@@ -169,6 +169,13 @@
+         if error.is_null() {
+             Ok(Session::from_raw(session))
+         } else {
++            let (code, message) = unsafe {
++                let code = (*error).code;
++                let message = std::ffi::CStr::from_ptr((*error).message).to_string_lossy().into_owned();
++                frida_sys::_frida_g_error_free(error);
++                (code, message)
++            };
++            eprintln!("Frida attach failed ({code}): {message}");
+             Err(Error::DeviceAttachError)
+         }
+     }

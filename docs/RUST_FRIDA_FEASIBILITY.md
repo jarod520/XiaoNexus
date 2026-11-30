@@ -56,7 +56,7 @@ Gum 的 `diet` 模式还会改变默认内存分配器，并要求 `b_ndebug=tru
 
 ## V52.0.24 ARMv7 候选宿主
 
-- 候选版本将 Rust 宿主放在各自的版本槽中。现有语音和 EFS 脚本继续运行在 QuickJS。旧槽没有 Rust 宿主时使用原有 `frida-inject`，可沿用版本试运行及回退。
+- 候选版本将 Rust 宿主放在各自的版本槽中。现有语音和 EFS 脚本继续运行在 QuickJS。V52.0.31 起，发布包只包含 Rust 宿主，版本槽需包含该宿主才可启动。
 - 第二台 LX04 实测用户空间为 ARMv7，CPU 匹配 Cortex-A35，并报告 NEON。Rust 宿主使用 NDK r27c 的 Android 27 ARMv7 链接器。`target-cpu=cortex-a35` 单独重新构建只缩小约 1.4 KB。`opt-level=z`、ThinLTO 和单代码生成单元合用约缩小 40 KB，两组测试只测量产物大小。候选版采用已验证的通用 ARMv7 参数。 [Android NDK ABI](https://developer.android.com/ndk/guides/abis) · [Cargo 优化配置](https://doc.rust-lang.org/cargo/reference/profiles.html)
 - Frida 文档建议对高频 Hook 减少回调和单条消息开销。两份现有 Java 脚本仍依赖 Java/ART，后续应先测回调频率、等待动画和音频路径的 CPU 归属，只优化热点。Frida 官方 Core 已预编译，Rust 的编译选项只作用于宿主。 [Frida 性能说明](https://frida.re/docs/javascript-api/#performance-considerations)
 

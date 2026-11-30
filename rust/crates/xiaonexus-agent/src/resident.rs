@@ -49,6 +49,7 @@ pub fn slot_path(base: &Path, version: &str) -> Option<PathBuf> {
         "bin/xiaonexus-agent",
         "bin/xiaonexus-supervisor",
         "frida/lx04_nexus_gate.js",
+        "frida/xiaonexus-frida",
     ] {
         if !root.join(path).is_file() {
             return None;
@@ -77,15 +78,7 @@ fn existing(name: &str) -> Result<Option<u32>, String> {
     Ok(Some(ids[0].parse().map_err(|_| "invalid runtime PID")?))
 }
 fn injector_running() -> Result<bool, String> {
-    Ok(existing("xiaonexus-frida")?.is_some() || existing("frida-inject")?.is_some())
-}
-fn injector(base: &Path, runtime: &Path) -> PathBuf {
-    let slot = runtime.join("frida/xiaonexus-frida");
-    if slot.is_file() {
-        slot
-    } else {
-        base.join("frida/frida-inject")
-    }
+    Ok(existing("xiaonexus-frida")?.is_some())
 }
 fn stop_agent(runtime: &Path, owned: &mut Option<ChildGuard>) -> Result<(), String> {
     if let Some(pid) = existing("xiaonexus-agent")? {
@@ -237,7 +230,8 @@ pub fn run(base: &Path) -> Result<(), String> {
     std::env::set_var("XIAONEXUS_SLOT_ROOT", &slots);
     log(base, "RESIDENT_START");
     let mut stable_version = read_slot(&slots, "active");
-    let mut stable = slot_path(base, &stable_version).unwrap_or_else(|| base.to_path_buf());
+    let mut stable =
+        slot_path(base, &stable_version).ok_or("active Rust runtime slot is incomplete")?;
     let mut runtime = stable.clone();
     let mut trial = String::new();
     let interrupted = read_slot(&slots, "trial");
@@ -300,7 +294,7 @@ pub fn run(base: &Path) -> Result<(), String> {
                 continue;
             }
         };
-        let injector = injector(base, &runtime);
+        let injector = runtime.join("frida/xiaonexus-frida");
         if pid != last_oem {
             if injector_running()? || existing("xiaonexus-supervisor")?.is_some() {
                 log(base, "EFS_WAIT_INJECTOR_BUSY");
@@ -462,7 +456,6 @@ pub fn install(base: &Path) -> Result<(), String> {
     for file in [
         "bin/xiaonexus-agent",
         "bin/xiaonexus-supervisor",
-        "frida/frida-inject",
         "frida/lx04_nexus_gate.js",
         "resident/efs_recover.js",
     ] {
@@ -470,6 +463,8 @@ pub fn install(base: &Path) -> Result<(), String> {
             return Err("resident package is incomplete".into());
         }
     }
+    let version = read_slot(base, "VERSION");
+    slot_path(base, &version).ok_or("Rust runtime slot is incomplete")?;
     let service_dir = base
         .parent()
         .ok_or("invalid runtime directory")?

@@ -22,7 +22,7 @@ Get-Content .\SHA256SUMS | ForEach-Object {
 ```
 
 4. 对已获授权 root/ADB 的 LX04，先执行包内 `Preflight_XiaoNexus.ps1` 与 `Audit_Legacy_XiaoSeek.ps1` **只读检查**；验证唯一 OEM 主进程、Android 8.1 / ARM32 与旧启动引用。这两脚本不应写设备配置、停止 Agent 或附加 Hook。
-5. 设备端 `frida-inject` 需另行从官方 [Frida 16.6.6 release](https://github.com/frida/frida/releases/tag/16.6.6) 获取 **android-arm** 资产（不是 arm64 或 Frida 17），验证 ELF ARM32、SHA256 与实际 `--version`。
+5. 使用发布包内的 ARMv7 `xiaonexus-frida`，按照包内 `SHA256SUMS` 验证校验值。
 6. 当前 LX04 已手动禁用 XiaoNexus，原厂小爱继续运行。不要激活旧 V51.4 包；只在 V51.5 CI 成功、校验完整、设备保持 disabled 且回滚备份可用时，才考虑暂存和后续激活。任何时候不得运行两个 Agent 或混用组件。
 
 ## 版本和文件边界

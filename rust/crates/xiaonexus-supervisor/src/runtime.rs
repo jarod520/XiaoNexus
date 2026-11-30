@@ -257,7 +257,7 @@ pub fn run(
             .args(frida_inject_args(pid, script))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(Stdio::inherit())
             .spawn()
             .map_err(|_| "Frida launch failed")?,
         injector.ends_with("/xiaonexus-frida"),
@@ -527,7 +527,7 @@ pub fn run(
 }
 pub fn entry() -> Result<i32, String> {
     use fs2::FileExt;
-    let mut injector = "/data/adb/xiaonexus/frida/frida-inject".to_string();
+    let mut injector = None;
     let mut script = "/data/adb/xiaonexus/frida/lx04_nexus_gate.js".to_string();
     let mut token = "/data/adb/xiaonexus/control.token".to_string();
     let mut enabled = false;
@@ -535,12 +535,13 @@ pub fn entry() -> Result<i32, String> {
     while let Some(a) = args.next() {
         match a.as_str() {
             "--enable" => enabled = true,
-            "--injector" => injector = args.next().ok_or("missing injector")?,
+            "--injector" => injector = Some(args.next().ok_or("missing injector")?),
             "--script" => script = args.next().ok_or("missing script")?,
             "--token" => token = args.next().ok_or("missing token")?,
             _ => return Err("unknown supervisor option".into()),
         }
     }
+    let injector = injector.ok_or("missing Rust Frida host path")?;
     let key = fs::read_to_string(&token)
         .map_err(|_| "receiver token absent; fail-open")?
         .trim()

@@ -102,12 +102,23 @@ fn hook_path(path: &str) -> Option<PathBuf> {
     Some(path.into())
 }
 
+#[cfg(target_os = "android")]
+unsafe extern "C" {
+    fn frida_selinux_patch_policy();
+}
+
 fn run(pid: u32, path: &Path, ui: &Frida) -> Result<(), Box<dyn Error>> {
     let source = fs::read_to_string(path)?;
     let manager = DeviceManager::obtain(ui);
     let device = manager.get_local_device()?;
     if !launcher_matches(pid)? {
         return Err("LX04 launcher PID mismatch".into());
+    }
+    // Android frida-inject initializes this policy after a cold boot. The Rust
+    // binding initializes Core only, so do the same before the first attach.
+    #[cfg(target_os = "android")]
+    unsafe {
+        frida_selinux_patch_policy();
     }
     let session = device.attach(pid)?;
     let mut options = ScriptOption::new().set_runtime(ScriptRuntime::QJS);

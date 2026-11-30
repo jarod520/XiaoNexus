@@ -9,10 +9,9 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 const KEY: &str = "6cab32a653717b8888a7389e85e83a71c164a3e8fe4206ddc57467e1d904d08c";
-const FRIDA_SHA: &str = "7a2d047f3c6453c5e5cd66468418f7fd0317634692d6b87b57231cb0f912531c";
 const RUST_FRIDA: &str = "frida/xiaonexus-frida";
 fn executable(name: &str) -> bool {
-    name.starts_with("bin/") || matches!(name, "frida/frida-inject" | RUST_FRIDA)
+    name.starts_with("bin/") || name == RUST_FRIDA
 }
 fn hex(b: &[u8]) -> String {
     b.iter().map(|v| format!("{v:02x}")).collect()
@@ -54,10 +53,6 @@ fn package(
     if !valid_version(version) || !matches!(flavor, "standard" | "doorbell") {
         return Err("invalid package version or flavor".into());
     }
-    let frida = fs::read(injector).map_err(|_| "official frida-inject unavailable")?;
-    if hex(&Sha256::digest(&frida)) != FRIDA_SHA {
-        return Err("official Frida digest mismatch".into());
-    }
     let mut files = BTreeMap::new();
     for (name, path) in [
         ("bin/xiaonexus-agent", bins.join("xiaonexus-agent")),
@@ -83,20 +78,13 @@ fn package(
             fs::read(path).map_err(|_| format!("package file missing: {name}"))?,
         );
     }
-    files.insert("frida/frida-inject".into(), frida);
-    if let Some(path) = std::env::var_os("XIAONEXUS_RUST_FRIDA") {
-        let binary = fs::read(path).map_err(|_| "Rust Frida host unavailable")?;
-        if !binary.starts_with(b"\x7fELF\x01\x01") || binary.get(18..20) != Some(&[40, 0]) {
-            return Err("Rust Frida host is not Android ARM".into());
-        }
-        files.insert(RUST_FRIDA.into(), binary);
+    let binary = fs::read(injector).map_err(|_| "Rust Frida host unavailable")?;
+    if !binary.starts_with(b"\x7fELF\x01\x01") || binary.get(18..20) != Some(&[40, 0]) {
+        return Err("Rust Frida host is not Android ARM".into());
     }
+    files.insert(RUST_FRIDA.into(), binary);
     files.insert("VERSION".into(), format!("{version}\n").into_bytes());
-    let frida_host = if files.contains_key(RUST_FRIDA) {
-        "This version uses the Rust Frida 16.6.6 host. Older slots use frida-inject."
-    } else {
-        "This version uses frida-inject 16.6.6."
-    };
+    let frida_host = "This version uses the Rust Frida 16.6.6 host.";
     files.insert("README_TEST.txt".into(),format!("XiaoNexus {version} Rust {flavor} candidate\nRoot/ADB is required. Unpack the entire archive.\nWindows: XiaoNexus-Install.exe install --adb D:\\LX04\\platform-tools\\adb.exe --device <IP>:5555\nThis installs the Rust Agent, Supervisor and resident, preserving private configuration and a device-side backup.\nUse the local setup URL printed by the installer; change the initial password before entering account/model credentials.\n{frida_host}\n").into_bytes());
     let sums = files
         .iter()
@@ -313,7 +301,7 @@ fn install(options: &BTreeMap<String, String>) -> Result<(), String> {
     for required in [
         "bin/xiaonexus-agent",
         "bin/xiaonexus-supervisor",
-        "frida/frida-inject",
+        RUST_FRIDA,
         "frida/lx04_nexus_gate.js",
         "resident/efs_recover.js",
         "VERSION",
@@ -370,7 +358,7 @@ fn install(options: &BTreeMap<String, String>) -> Result<(), String> {
         &format!("{stage}/SHA256SUMS"),
     ])?;
     let protected_stage = format!("/data/adb/.xn-install-{id}");
-    adb.shell(&format!("umask 077; mkdir {protected_stage} && cp -R {stage}/. {protected_stage} && cd {protected_stage} && sha256sum -c SHA256SUMS && chmod 700 bin/* frida/frida-inject"))?;
+    adb.shell(&format!("umask 077; mkdir {protected_stage} && cp -R {stage}/. {protected_stage} && cd {protected_stage} && sha256sum -c SHA256SUMS && chmod 700 bin/* frida/xiaonexus-frida"))?;
     let backup = format!("/data/adb/xiaonexus-before-rust-{id}.tar.gz");
     adb.shell(&format!("umask 077; if [ -d /data/adb/xiaonexus ]; then tar -czf {backup} -C /data/adb xiaonexus service.d; else tar -czf {backup} -C /data/adb service.d; fi"))?;
     let old = adb
@@ -423,15 +411,17 @@ fn install(options: &BTreeMap<String, String>) -> Result<(), String> {
             ))?;
         }
     }
-    if valid_version(&old) && old != version {
-        adb.shell(&format!("echo {old} > /data/adb/xiaonexus/updates/manual-previous; echo {version} > /data/adb/xiaonexus/updates/pending"))?;
-    } else {
-        adb.shell(&format!(
-            "echo {version} > /data/adb/xiaonexus/updates/active"
-        ))?;
-    }
     adb.shell("/data/adb/xiaonexus/bin/xiaonexus-agent --install-resident")?;
-    adb.shell("rm -f /data/adb/xiaonexus/disabled; /data/adb/xiaonexus/bin/xiaonexus-resident --start-resident")?;
+    let slots = "/data/adb/xiaonexus/updates";
+    if valid_version(&old) && old != version {
+        adb.shell(&format!("echo {old} > {slots}/manual-previous"))?;
+    }
+    // An older slot can fail before it starts the update supervisor after boot.
+    // The installer has already verified the new payload and made a full backup.
+    adb.shell(&format!(
+        "rm -f {slots}/pending {slots}/trial && echo {version} > {slots}/active.new && mv {slots}/active.new {slots}/active"
+    ))?;
+    adb.shell("rm -f /data/adb/xiaonexus/frida/frida-inject /data/adb/xiaonexus/disabled; /data/adb/xiaonexus/bin/xiaonexus-resident --start-resident")?;
     adb.shell(&format!("rm -rf {stage} {protected_stage}"))?;
     adb.run(&["forward", "tcp:28865", "tcp:18765"])?;
     println!("INSTALLED {version}; local setup: http://127.0.0.1:28865/; backup: {backup}");
@@ -448,7 +438,7 @@ fn entry() -> Result<(), String> {
     Some("build")if args.len()==5=>build(Path::new(&args[1]),Path::new(&args[2]),Path::new(&args[3]),Path::new(&args[4])),
     Some("sign")if args.len()==3=>sign(Path::new(&args[1]),Path::new(&args[2])),
     Some("install")=>{let mut options=BTreeMap::new();let mut pairs=args[1..].chunks_exact(2);for pair in &mut pairs{let key=pair[0].strip_prefix("--").ok_or("invalid installer option")?;if !matches!(key,"device"|"adb"|"package")||options.insert(key.into(),pair[1].clone()).is_some(){return Err("invalid installer option".into());}}if !pairs.remainder().is_empty(){return Err("missing installer option value".into());}install(&options)},
-    _=>Err("usage: install --adb <adb.exe> --device <IP>:5555 [--package <directory>] | build <repository> <output> <official-frida> <Windows-installer.exe> | sign <archive> <private-key.pem>".into())}
+    _=>Err("usage: install --adb <adb.exe> --device <IP>:5555 [--package <directory>] | build <repository> <output> <rust-frida-host> <Windows-installer.exe> | sign <archive> <private-key.pem>".into())}
 }
 fn main() {
     if let Err(error) = entry() {

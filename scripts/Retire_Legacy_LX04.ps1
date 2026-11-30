@@ -42,7 +42,7 @@ New-Item -Path $root -ItemType Directory -Force | Out-Null
 Write-Host "BACKING_UP_EXACT_LEGACY_PATHS"
 # Current resident must be ready before legacy removal; tests not tied to old backup.
 if ($Commit) {
-    $status = Root 'test ! -e /data/adb/xiaonexus/disabled && pidof xiaonexus-agent && pidof xiaonexus-supervisor && pidof frida-inject && grep -q EFS_FLAGS_CONFIRMED /data/adb/xiaonexus/diag/resident-status.log && grep -q VOICE_SUPERVISOR_START /data/adb/xiaonexus/diag/resident-status.log && grep -q READY_PASS_ALL /data/adb/xiaonexus/diag/supervisor-last.log && echo NEW_RUNTIME_CONFIRMED'
+    $status = Root 'test ! -e /data/adb/xiaonexus/disabled && pidof xiaonexus-agent && pidof xiaonexus-supervisor && pidof xiaonexus-frida && grep -q EFS_FLAGS_CONFIRMED /data/adb/xiaonexus/diag/resident-status.log && grep -q VOICE_SUPERVISOR_START /data/adb/xiaonexus/diag/resident-status.log && grep -q READY_PASS_ALL /data/adb/xiaonexus/diag/supervisor-last.log && echo NEW_RUNTIME_CONFIRMED'
     if ($status -notmatch 'NEW_RUNTIME_CONFIRMED') { throw 'NEW_RUNTIME_NOT_READY_FOR_LEGACY_RETIREMENT' }
 }
 $reply = Root 'sh /data/adb/xiaonexus/resident/retire_legacy.sh BACKUP'

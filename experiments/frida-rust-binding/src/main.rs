@@ -83,7 +83,7 @@ fn check_hook(efs: bool) -> Result<(), Box<dyn std::error::Error>> {
     let manager = DeviceManager::obtain(&ui);
     let device = manager.get_local_device()?;
     let injector = Command::new("/system/bin/toybox")
-        .args(["pidof", "frida-inject"])
+        .args(["pidof", "xiaonexus-frida"])
         .output()?;
     assert!(!injector.status.success() && injector.stdout.is_empty());
     let launcher = Command::new("/system/bin/toybox")

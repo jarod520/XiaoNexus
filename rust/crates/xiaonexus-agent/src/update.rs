@@ -150,6 +150,7 @@ pub fn extract_update(dst: &Path, src: impl Read) -> Result<(), String> {
         "bin/xiaonexus-agent",
         "bin/xiaonexus-supervisor",
         "frida/lx04_nexus_gate.js",
+        "frida/xiaonexus-frida",
     ];
     if bounded.limit() == 0 || required.iter().any(|name| !seen.contains(*name)) {
         return Err("incomplete or oversized runtime archive".into());
@@ -159,9 +160,6 @@ pub fn extract_update(dst: &Path, src: impl Read) -> Result<(), String> {
         "bin/xiaonexus-supervisor",
         "frida/xiaonexus-frida",
     ] {
-        if name == "frida/xiaonexus-frida" && !seen.contains(name) {
-            continue;
-        }
         let mut header = [0; 20];
         fs::File::open(dst.join(name))
             .and_then(|mut f| f.read_exact(&mut header))
@@ -253,7 +251,7 @@ mod tests {
         let _ = fs::remove_dir_all(path);
     }
     #[test]
-    fn extraction_checks_optional_frida_host_architecture() {
+    fn extraction_requires_arm_rust_frida_host() {
         let mut arm = [0u8; 20];
         arm[..6].copy_from_slice(b"\x7fELF\x01\x01");
         arm[18] = 40;
@@ -283,7 +281,7 @@ mod tests {
             }
             let zip = tar.into_inner().unwrap().finish().unwrap();
             let result = extract_update(&dst, &zip[..]);
-            assert_eq!(result.is_ok(), name != "invalid");
+            assert_eq!(result.is_ok(), name == "arm");
             if name == "arm" {
                 assert_eq!(fs::read(dst.join("frida/xiaonexus-frida")).unwrap(), arm);
             }

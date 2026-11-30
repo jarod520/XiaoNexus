@@ -83,12 +83,8 @@ jobs:
           ndk="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
           test -x "$ndk/bin/armv7a-linux-androideabi27-clang"
           (cd .build/frida-core && sha256sum -c SHA256SUMS)
-          curl --fail --silent --show-error --location --retry 3 \
-            https://github.com/frida/frida/releases/download/16.6.6/frida-inject-16.6.6-android-arm.xz |
-            xz -dc > .build/frida-inject
-          XIAONEXUS_RUST_FRIDA="$PWD/.build/frida-core/xiaonexus-frida" \
             cargo run --manifest-path rust/Cargo.toml --locked --release -p xiaonexus-xtask -- \
-            build "$PWD" "$PWD/dist" "$PWD/.build/frida-inject" "$PWD/.build/xiaonexus-xtask.exe"
+            build "$PWD" "$PWD/dist" "$PWD/.build/frida-core/xiaonexus-frida" "$PWD/.build/xiaonexus-xtask.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: rust-lx04-armv7-candidates
